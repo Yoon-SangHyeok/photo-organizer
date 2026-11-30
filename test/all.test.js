@@ -27,8 +27,8 @@ test('dates from file names', () => {
 });
 
 test('keep-rule chain falls through to the next rule on ties', () => {
-  const a = { path: 'C:\\b\\x.jpg', hasMeta: true, width: 100, height: 100, mtime: 2, size: 1 };
-  const b = { path: 'C:\\a\\x.jpg', hasMeta: true, width: 200, height: 200, mtime: 1, size: 1 };
+  const a = { path: 'C:\\b\\x.jpg', hasMeta: true, width: 100, height: 100, fileTime: 2, size: 1 };
+  const b = { path: 'C:\\a\\x.jpg', hasMeta: true, width: 200, height: 200, fileTime: 1, size: 1 };
   assert.strictEqual([a, b].sort(core.makeComparator(['meta', 'resolution'], []))[0], b);
   assert.strictEqual([a, b].sort(core.makeComparator(['meta', 'folder'], ['C:\\b', 'C:\\a']))[0], a);
   assert.strictEqual([b, a].sort(core.makeComparator(['oldest'], []))[0], b);
@@ -46,9 +46,15 @@ test('scan, apply, undo', async () => {
   await img(200, 150).jpeg({ quality: 60 }).toFile(path.join(photos, 'small.jpg')); // similar
   await exiftool.write(path.join(photos, 'small.jpg'), { AllDates: '2020:01:02 03:04:05' }, { writeArgs: ['-overwrite_original'] });
   const before = fs.readFileSync(a);
+  const noName = path.join(photos, 'noname.png');
+  await img(300, 100).png().toFile(noName);
+  const old = new Date(2015, 5, 1, 10, 0, 0);
+  fs.utimesSync(noName, old, old); // modified earlier than created, like a copied file
 
-  const r = await core.scan({ roots: [photos], exclude: [work, sorted], rules: ['meta', 'resolution', 'folder', 'oldest'] });
-  assert.strictEqual(r.files.length, 3);
+  const r = await core.scan({ roots: [photos], exclude: [work, sorted], rules: ['meta', 'resolution', 'folder', 'oldest'], useMtime: true });
+  assert.strictEqual(r.files.length, 4);
+  const np = r.proposals.find(p => p.id === r.files.find(f => f.path === noName).id);
+  assert.deepStrictEqual([np.date, np.source], ['2015:06:01 10:00:00', '파일 수정 시각']);
   const byPath = p => r.files.find(f => f.path === p);
   const exact = r.groups.find(g => g.type === 'exact');
   assert.ok(exact && exact.members.length === 2);
