@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>사진 정리 도구</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#dde1e6; --text:#1f2328; --muted:#656d76; --accent:#2f6feb; --keep:#1a7f37; --move:#cf222e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 "Segoe UI", "Malgun Gothic", sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 24px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; }
+  header h1 { font-size:18px; margin:0; }
+  main { max-width:1200px; margin:0 auto; padding:20px 24px 80px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  .hint { color:var(--muted); font-size:13px; margin:0 0 10px; }
+  button { font:inherit; padding:5px 12px; border:1px solid var(--line); border-radius:6px; background:#f6f8fa; cursor:pointer; }
+  button:hover { background:#eef1f4; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.primary:disabled { opacity:.5; cursor:default; }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  input[type=text] { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; width:100%; }
+  .row { display:flex; gap:8px; align-items:center; margin:6px 0; }
+  .row > .grow { flex:1; }
+  ol.order { margin:0; padding:0; list-style:none; }
+  ol.order li { display:flex; gap:8px; align-items:center; padding:6px 8px; border:1px solid var(--line); border-radius:6px; margin:4px 0; background:#fbfcfd; }
+  ol.order li .num { width:22px; color:var(--muted); }
+  ol.order li .label { flex:1; word-break:break-all; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  progress { width:100%; height:10px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; background:none; padding:8px 14px; }
+  .tabs button[aria-selected=true] { border-bottom-color:var(--accent); font-weight:600; }
+  .group { border:1px solid var(--line); border-radius:8px; padding:10px; margin:10px 0; }
+  .group.off { opacity:.55; }
+  .group .ghead { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+  .badge { font-size:12px; padding:1px 8px; border-radius:10px; background:#eef1f4; }
+  .badge.similar { background:#fff8c5; }
+  .cards { display:flex; gap:10px; flex-wrap:wrap; }
+  .card { width:210px; border:2px solid var(--line); border-radius:8px; padding:6px; cursor:pointer; background:#fff; text-align:left; font:inherit; }
+  .card.keep { border-color:var(--keep); }
+  .card .thumb { height:140px; display:flex; align-items:center; justify-content:center; background:#f0f2f4; border-radius:4px; overflow:hidden; font-size:36px; }
+  .card img { max-width:100%; max-height:140px; }
+  .card .st { font-weight:600; font-size:12px; margin-top:4px; }
+  .card.keep .st { color:var(--keep); } .card:not(.keep) .st { color:var(--move); }
+  .card .meta { font-size:12px; color:var(--muted); word-break:break-all; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px; text-align:left; vertical-align:middle; }
+  td.path { word-break:break-all; }
+  td input[type=text] { width:170px; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:10px 24px; display:flex; gap:16px; align-items:center; }
+  .bar .sum { flex:1; color:var(--muted); }
+  .err { color:var(--move); white-space:pre-wrap; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header><h1>📷 사진 정리 도구</h1><span class="hint" style="margin:0">아무것도 지우지 않아요. 중복은 작업 폴더로 옮기고, 모든 작업은 되돌릴 수 있어요.</span></header>
+<main>
+  <section>
+    <h2>1. 검사할 폴더 (위에 있을수록 우선순위가 높아요)</h2>
+    <p class="hint">"폴더 우선순위" 규칙을 쓰면 위쪽 폴더에 있는 사진을 남겨요.</p>
+    <ol class="order" id="roots"></ol>
+    <div class="row"><input type="text" id="rootInput" class="grow" placeholder="폴더 경로를 붙여넣거나 찾아보기를 누르세요" aria-label="추가할 폴더 경로">
+      <button id="rootBrowse">찾아보기</button><button id="rootAdd">추가</button></div>
+    <div class="row" style="margin-top:12px"><label for="workDir" style="white-space:nowrap">작업 폴더</label>
+      <input type="text" id="workDir" class="grow" placeholder="중복 사진·백업·작업 기록이 저장될 폴더 (검사 대상에서 빠져요)">
+      <button data-browse="workDir">찾아보기</button></div>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>2. 중복일 때 남길 사진 규칙</h2>
+      <p class="hint">위 규칙부터 비교하고, 비기면 다음 규칙으로 넘어가요. 체크를 끄면 그 규칙은 쓰지 않아요.</p>
+      <ol class="order" id="rules"></ol>
+    </section>
+    <section>
+      <h2>3. 옵션</h2>
+      <div class="row"><input type="checkbox" id="similar"><label for="similar">비슷한 사진도 찾기 (압축·크기 변경된 사본)</label></div>
+      <div class="row"><label for="threshold">비슷함 기준</label><input type="range" id="threshold" min="1" max="12"><span id="thresholdVal"></span></div>
+      <div class="row"><input type="checkbox" id="useMtime"><label for="useMtime">날짜를 못 찾으면 파일 수정 시각 사용</label></div>
+      <div class="row"><input type="checkbox" id="organize"><label for="organize">적용할 때 날짜별 폴더(연도/월)로 옮기기</label></div>
+      <div class="row"><input type="text" id="targetDir" class="grow" placeholder="정리된 사진을 모을 폴더" aria-label="날짜별 정리 폴더">
+        <button data-browse="targetDir">찾아보기</button></div>
+    </section>
+  </div>
+
+  <section>
+    <div class="row"><button class="primary" id="scanBtn">검사 시작 (아무것도 바꾸지 않아요)</button>
+      <span id="phase" class="hint" style="margin:0"></span></div>
+    <progress id="prog" value="0" max="1" class="hidden"></progress>
+    <div id="scanErr" class="err"></div>
+  </section>
+
+  <section id="results" class="hidden">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="dupes" aria-selected="true">중복 사진</button>
+      <button role="tab" data-tab="meta" aria-selected="false">날짜 채우기</button>
+    </div>
+    <div data-panel="dupes"><p class="hint">카드를 누르면 그 사진을 남길 사진으로 바꿔요. "같은 파일"은 기본으로 적용되고, "비슷한 사진"은 직접 확인한 뒤 체크하세요.</p><div id="groups"></div></div>
+    <div data-panel="meta" class="hidden"><p class="hint">메타데이터에 촬영 날짜가 없는 파일이에요. 날짜는 고칠 수 있어요 (형식: YYYY:MM:DD HH:mm:ss).</p>
+      <table><thead><tr><th><input type="checkbox" id="metaAll" aria-label="모두 선택"></th><th>파일</th><th>넣을 날짜</th><th>근거</th></tr></thead><tbody id="metaRows"></tbody></table>
+      <p class="hint" id="noDate"></p></div>
+  </section>
+
+  <section>
+    <h2>작업 기록 · 되돌리기</h2>
+    <div id="logs"></div>
+  </section>
+</main>
+
+<div class="bar hidden" id="bar"><span class="sum" id="summary"></span><button class="primary" id="applyBtn">적용하기</button></div>
+
+<script>
+const TOKEN = '__TOKEN__';
+const $ = id => document.getElementById(id);
+const api = async (url, data) => {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-token': TOKEN }, body: JSON.stringify(data || {}) });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const RULES = { meta: '메타데이터(촬영 날짜) 있는 사진', resolution: '해상도가 높은 사진', folder: '우선순위 높은 폴더의 사진', oldest: '더 오래된 사진', size: '파일 크기가 큰 사진' };
+
+// settings, saved between runs
+const S = Object.assign({ roots: [], workDir: '', rules: Object.keys(RULES).map(id => ({ id, on: id !== 'size' })),
+  similar: true, threshold: 6, useMtime: false, organize: false, targetDir: '' }, JSON.parse(localStorage.getItem('po') || '{}'));
+const save = () => localStorage.setItem('po', JSON.stringify(S));
+
+function orderList(el, items, label, onChange, extra) {
+  el.innerHTML = '';
+  items.forEach((it, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="num">${i + 1}</span>${extra ? extra(it, i) : ''}<span class="label">${esc(label(it))}</span>
+      <button aria-label="위로" ${i ? '' : 'disabled'}>↑</button><button aria-label="아래로" ${i < items.length - 1 ? '' : 'disabled'}>↓</button>`;
+    const [up, down] = li.querySelectorAll('button[aria-label]');
+    up.onclick = () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; onChange(); };
+    down.onclick = () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; onChange(); };
+    el.appendChild(li);
+  });
+}
+function renderSettings() {
+  orderList($('roots'), S.roots, r => r, () => { save(); renderSettings(); },
+    (r, i) => `<button aria-label="${esc(r)} 빼기" data-del="${i}">✕</button>`);
+  $('roots').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.roots.splice(+b.dataset.del, 1); save(); renderSettings(); });
+  orderList($('rules'), S.rules, r => RULES[r.id], () => { save(); renderSettings(); },
+    (r, i) => `<input type="checkbox" aria-label="${RULES[r.id]} 사용" data-rule="${i}" ${r.on ? 'checked' : ''}>`);
+  $('rules').querySelectorAll('[data-rule]').forEach(c => c.onchange = () => { S.rules[+c.dataset.rule].on = c.checked; save(); });
+  for (const k of ['workDir', 'targetDir']) $(k).value = S[k];
+  for (const k of ['similar', 'useMtime', 'organize']) $(k).checked = S[k];
+  $('threshold').value = S.threshold; $('thresholdVal').textContent = `${S.threshold} (작을수록 엄격)`;
+}
+for (const k of ['workDir', 'targetDir']) $(k).onchange = () => { S[k] = $(k).value.trim(); save(); loadLogs(); };
+for (const k of ['similar', 'useMtime', 'organize']) $(k).onchange = () => { S[k] = $(k).checked; save(); updateSummary(); };
+$('threshold').oninput = () => { S.threshold = +$('threshold').value; save(); renderSettings(); };
+const addRoot = p => { p = p.trim(); if (p && !S.roots.includes(p)) { S.roots.push(p); save(); renderSettings(); } };
+$('rootAdd').onclick = () => { addRoot($('rootInput').value); $('rootInput').value = ''; };
+$('rootBrowse').onclick = async () => addRoot((await api('/api/pick-folder')).path);
+document.querySelectorAll('[data-browse]').forEach(b => b.onclick = async () => {
+  const p = (await api('/api/pick-folder')).path; if (p) { S[b.dataset.browse] = p; save(); renderSettings(); loadLogs(); }
+});
+renderSettings();
+
+// scan
+let R = null; // scan result + user choices
+async function poll() {
+  const p = await fetch('/api/progress', { headers: { 'x-token': TOKEN } }).then(r => r.json()).catch(() => null);
+  if (!p) return;
+  $('phase').textContent = p.total ? `${p.phase} ${p.done} / ${p.total}` : p.phase;
+  $('prog').max = p.total || 1; $('prog').value = p.done;
+}
+async function withProgress(fn) {
+  $('prog').classList.remove('hidden'); const t = setInterval(poll, 400);
+  try { return await fn(); } finally { clearInterval(t); await poll(); }
+}
+$('scanBtn').onclick = async () => {
+  $('scanErr').textContent = '';
+  if (!S.workDir) return ($('scanErr').textContent = '작업 폴더를 먼저 정해 주세요.');
+  $('scanBtn').disabled = true;
+  try {
+    const res = await withProgress(() => api('/api/scan', { roots: S.roots, workDir: S.workDir, folderPriority: S.roots,
+      rules: S.rules.filter(r => r.on).map(r => r.id), similar: S.similar, threshold: S.threshold, useMtime: S.useMtime,
+      organize: S.organize ? { targetDir: S.targetDir } : null }));
+    R = res;
+    R.byId = new Map(res.files.map(f => [f.id, f]));
+    R.groups.forEach(g => g.on = g.type === 'exact');
+    R.proposals.forEach(p => p.on = p.writable);
+    $('phase').textContent = `파일 ${res.files.length}개 · 중복 묶음 ${res.groups.length}개 · 날짜 채울 파일 ${res.proposals.length}개`;
+    renderResults();
+  } catch (e) { $('scanErr').textContent = e.message; } finally { $('scanBtn').disabled = false; }
+};
+
+const fmtSize = n => n > 1e6 ? (n / 1e6).toFixed(1) + 'MB' : Math.round(n / 1e3) + 'KB';
+const fmtDate = s => s ? new Date(s).toLocaleString('ko-KR') : '날짜 없음';
+const exifLocal = iso => { const d = new Date(iso), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}:${p(d.getMonth() + 1)}:${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+
+function renderResults() {
+  $('results').classList.remove('hidden'); $('bar').classList.remove('hidden');
+  $('groups').innerHTML = R.groups.length ? '' : '<p class="hint">중복 사진이 없어요.</p>';
+  R.groups.forEach((g, gi) => {
+    const div = document.createElement('div');
+    div.className = 'group' + (g.on ? '' : ' off');
+    div.innerHTML = `<div class="ghead"><input type="checkbox" id="g${gi}" ${g.on ? 'checked' : ''}>
+      <label for="g${gi}">이 묶음 적용</label><span class="badge ${g.type}">${g.type === 'exact' ? '같은 파일' : '비슷한 사진'}</span>
+      <span class="hint" style="margin:0">${g.members.length}개</span></div><div class="cards"></div>`;
+    div.querySelector('input').onchange = e => { g.on = e.target.checked; div.classList.toggle('off', !g.on); updateSummary(); };
+    const cards = div.querySelector('.cards');
+    for (const id of g.members) {
+      const f = R.byId.get(id), keep = id === g.keep;
+      const b = document.createElement('button');
+      b.className = 'card' + (keep ? ' keep' : '');
+      b.setAttribute('aria-pressed', keep);
+      b.innerHTML = `<div class="thumb">${f.kind === 'image' ? `<img loading="lazy" alt="" src="/api/thumb?t=${TOKEN}&p=${encodeURIComponent(f.path)}">` : '🎬'}</div>
+        <div class="st">${keep ? '✔ 남김' : '→ 중복 폴더로 이동'}</div>
+        <div class="meta">${esc(f.path)}<br>${fmtSize(f.size)}${f.width ? ` · ${f.width}×${f.height}` : ''} · ${fmtDate(f.metaDate)}</div>`;
+      b.onclick = () => { g.keep = id; renderResults(); };
+      cards.appendChild(b);
+    }
+    $('groups').appendChild(div);
+  });
+
+  $('metaRows').innerHTML = '';
+  R.proposals.forEach(p => {
+    const f = R.byId.get(p.id), tr = document.createElement('tr');
+    tr.innerHTML = `<td><input type="checkbox" aria-label="적용" ${p.on ? 'checked' : ''} ${p.writable ? '' : 'disabled'}></td>
+      <td class="path">${esc(f.path)}</td><td><input type="text" value="${esc(p.date)}" aria-label="넣을 날짜"></td>
+      <td>${esc(p.source)}${p.writable ? '' : ' · <b>이 형식은 날짜를 쓸 수 없어요</b>'}</td>`;
+    const [cb, inp] = tr.querySelectorAll('input');
+    cb.onchange = () => { p.on = cb.checked; updateSummary(); };
+    inp.onchange = () => { p.date = inp.value.trim(); };
+    $('metaRows').appendChild(tr);
+  });
+  $('noDate').textContent = R.noDate.length ? `날짜를 찾지 못한 파일 ${R.noDate.length}개는 그대로 둬요.` : '';
+  updateSummary(); loadLogs();
+}
+$('metaAll').onchange = e => { R.proposals.forEach(p => p.on = p.writable && e.target.checked); renderResults(); };
+
+document.querySelectorAll('[role=tab]').forEach(t => t.onclick = () => {
+  document.querySelectorAll('[role=tab]').forEach(x => x.setAttribute('aria-selected', x === t));
+  document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== t.dataset.tab));
+});
+
+function buildPlan() {
+  const removes = R.groups.filter(g => g.on).flatMap(g => g.members.filter(id => id !== g.keep));
+  const removed = new Set(removes);
+  const metaWrites = R.proposals.filter(p => p.on && !removed.has(p.id)).map(p => ({ path: R.byId.get(p.id).path, date: p.date }));
+  let organize = null;
+  if (S.organize && S.targetDir) {
+    const written = new Map(metaWrites.map(m => [m.path, m.date]));
+    const files = R.files.filter(f => !removed.has(f.id))
+      .map(f => ({ path: f.path, date: written.get(f.path) || (f.metaDate && exifLocal(f.metaDate)) })).filter(f => f.date);
+    organize = { targetDir: S.targetDir, files };
+  }
+  return { roots: S.roots, workDir: S.workDir, removes: removes.map(id => R.byId.get(id).path), metaWrites, organize };
+}
+function updateSummary() {
+  if (!R) return;
+  const p = buildPlan();
+  $('summary').textContent = `중복 ${p.removes.length}개 이동 · 날짜 ${p.metaWrites.length}개 채우기` +
+    (p.organize ? ` · ${p.organize.files.length}개 날짜별 폴더로 정리` : '');
+}
+$('applyBtn').onclick = async () => {
+  const p = buildPlan();
+  if (!p.removes.length && !p.metaWrites.length && !p.organize?.files.length) return alert('적용할 항목이 없어요.');
+  if (!confirm(`${$('summary').textContent}\n\n중복 사진은 "${S.workDir}\\중복"으로, 날짜를 바꾸는 파일의 원본은 "백업"으로 복사돼요.\n적용할까요?`)) return;
+  $('applyBtn').disabled = true;
+  try {
+    const r = await withProgress(() => api('/api/apply', p));
+    alert(r.errors.length ? `완료했지만 ${r.errors.length}개는 실패했어요:\n${r.errors.slice(0, 10).join('\n')}` : '완료했어요. 다시 검사하면 결과를 확인할 수 있어요.');
+    loadLogs(); R = null; $('results').classList.add('hidden'); $('bar').classList.add('hidden');
+  } catch (e) { alert(e.message); } finally { $('applyBtn').disabled = false; }
+};
+
+async function loadLogs() {
+  const logs = await api('/api/logs', { workDir: S.workDir }).catch(() => []);
+  $('logs').innerHTML = logs.length ? '' : '<p class="hint">아직 적용한 작업이 없어요.</p>';
+  logs.forEach(l => {
+    const row = document.createElement('div'); row.className = 'row';
+    row.innerHTML = `<span class="grow">${esc(l.split(/[\\/]/).pop())}</span><button>되돌리기</button>`;
+    row.querySelector('button').onclick = async () => {
+      if (!confirm('이 작업으로 옮기거나 바꾼 파일을 모두 원래대로 돌릴까요?')) return;
+      try { const r = await api('/api/undo', { logFile: l, workDir: S.workDir });
+        alert(r.errors.length ? `되돌렸지만 ${r.errors.length}개는 실패했어요:\n${r.errors.slice(0, 10).join('\n')}` : `${r.count}개 작업을 되돌렸어요.`); loadLogs();
+      } catch (e) { alert(e.message); }
+    };
+    $('logs').appendChild(row);
+  });
+}
+loadLogs();
+</script>
+</body>
+</html>

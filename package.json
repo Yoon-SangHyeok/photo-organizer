@@ -1,0 +1,17 @@
+{
+  "name": "photo-organizer",
+  "version": "1.0.0",
+  "description": "사진 중복 정리 + 촬영 날짜 채우기 GUI 도구",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "exiftool-vendored": "^39.4.0",
+    "sharp": "^0.35.6"
+  },
+  "private": true
+}

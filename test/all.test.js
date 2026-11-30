@@ -1,0 +1,80 @@
+// node --test   (end-to-end on generated files in a temp folder)
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const sharp = require('sharp');
+const { exiftool } = require('exiftool-vendored');
+const dates = require('../lib/dates');
+const core = require('../lib/core');
+const actions = require('../lib/actions');
+
+test.after(() => exiftool.end());
+
+test('dates from file names', () => {
+  const f = n => { const r = dates.fromFilename(n); return r && dates.toExif(r.date); };
+  assert.strictEqual(f('IMG_20231201_123456.jpg'), '2023:12:01 12:34:56');
+  assert.strictEqual(f('KakaoTalk_20231201_123456789.jpg'), '2023:12:01 12:34:56');
+  assert.strictEqual(f('Screenshot_20231201-123456.png'), '2023:12:01 12:34:56');
+  assert.strictEqual(f('2023-12-01 09.15.30.jpg'), '2023:12:01 09:15:30');
+  assert.strictEqual(f('photo_20231201.jpg'), '2023:12:01 12:00:00');
+  assert.strictEqual(f('1701388800000.jpg'), dates.toExif(new Date(1701388800000)));
+  assert.strictEqual(f('img-1701388800.jpg'), dates.toExif(new Date(1701388800000)));
+  assert.strictEqual(f('IMG_20230231_000000.jpg'), null); // Feb 31
+  assert.strictEqual(f('IMG_1234.jpg'), null);
+  assert.strictEqual(f('DSC_99991231.jpg'), null); // future
+});
+
+test('keep-rule chain falls through to the next rule on ties', () => {
+  const a = { path: 'C:\\b\\x.jpg', hasMeta: true, width: 100, height: 100, mtime: 2, size: 1 };
+  const b = { path: 'C:\\a\\x.jpg', hasMeta: true, width: 200, height: 200, mtime: 1, size: 1 };
+  assert.strictEqual([a, b].sort(core.makeComparator(['meta', 'resolution'], []))[0], b);
+  assert.strictEqual([a, b].sort(core.makeComparator(['meta', 'folder'], ['C:\\b', 'C:\\a']))[0], a);
+  assert.strictEqual([b, a].sort(core.makeComparator(['oldest'], []))[0], b);
+});
+
+test('scan, apply, undo', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'po-'));
+  const photos = path.join(root, 'photos'), work = path.join(root, 'work'), sorted = path.join(root, 'sorted');
+  fs.mkdirSync(path.join(photos, 'sub'), { recursive: true });
+  const img = (w, h) => sharp({ create: { width: w, height: h, channels: 3, background: '#888' } })
+    .composite([{ input: Buffer.from(`<svg width="${w}" height="${h}"><rect width="${w / 2}" height="${h}" fill="#123"/><circle cx="${w * .7}" cy="${h / 2}" r="${h / 4}" fill="#f80"/></svg>`) }]);
+  const a = path.join(photos, 'IMG_20231201_123456.jpg');
+  await img(400, 300).jpeg({ quality: 95 }).toFile(a);
+  fs.copyFileSync(a, path.join(photos, 'sub', 'copy.jpg')); // exact duplicate
+  await img(200, 150).jpeg({ quality: 60 }).toFile(path.join(photos, 'small.jpg')); // similar
+  await exiftool.write(path.join(photos, 'small.jpg'), { AllDates: '2020:01:02 03:04:05' }, { writeArgs: ['-overwrite_original'] });
+  const before = fs.readFileSync(a);
+
+  const r = await core.scan({ roots: [photos], exclude: [work, sorted], rules: ['meta', 'resolution', 'folder', 'oldest'] });
+  assert.strictEqual(r.files.length, 3);
+  const byPath = p => r.files.find(f => f.path === p);
+  const exact = r.groups.find(g => g.type === 'exact');
+  assert.ok(exact && exact.members.length === 2);
+  const similar = r.groups.find(g => g.type === 'similar');
+  assert.ok(similar, 'resized copy should be found as similar');
+  assert.strictEqual(similar.keep, byPath(path.join(photos, 'small.jpg')).id, 'the one with metadata wins');
+  const prop = r.proposals.find(p => p.id === byPath(a).id);
+  assert.strictEqual(prop.date, '2023:12:01 12:34:56');
+
+  const dup = r.files.find(f => f.id === exact.members.find(id => id !== exact.keep)).path;
+  const kept = r.files.find(f => f.id === exact.keep).path;
+  const res = await actions.apply({
+    roots: [photos], workDir: work, removes: [dup], metaWrites: [{ path: kept, date: '2023:12:01 12:34:56' }],
+    organize: { targetDir: sorted, files: [{ path: kept, date: '2023:12:01 12:34:56' }] },
+  });
+  assert.deepStrictEqual(res.errors, []);
+  assert.ok(!fs.existsSync(dup) && !fs.existsSync(kept));
+  const moved = path.join(sorted, '2023', '12', path.basename(kept));
+  assert.ok(fs.existsSync(moved));
+  const t = await exiftool.read(moved);
+  assert.strictEqual(dates.toExif(t.DateTimeOriginal.toDate()), '2023:12:01 12:34:56');
+
+  const u = await actions.undo(res.logFile);
+  assert.deepStrictEqual(u.errors, []);
+  assert.ok(fs.existsSync(dup) && fs.existsSync(kept));
+  assert.ok(fs.readFileSync(kept).equals(before), 'original bytes restored');
+  assert.deepStrictEqual(actions.listLogs(work), []);
+  fs.rmSync(root, { recursive: true, force: true });
+});
