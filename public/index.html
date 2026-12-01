@@ -407,7 +407,8 @@ $('applyBtn').onclick = async () => {
   $('applyBtn').disabled = true;
   try {
     const r = await withProgress(() => api('/api/apply', p));
-    alert(r.errors.length ? `적용했지만 ${r.errors.length}개는 실패했어요:\n${r.errors.slice(0, 10).join('\n')}` : '적용했어요. 다시 검사하면 바뀐 결과를 볼 수 있어요.');
+    const skip = r.skipped ? `\n\n검사 목록에 없는 파일 ${r.skipped}개는 건너뛰고 그대로 뒀어요.` : '';
+    alert((r.errors.length ? `적용했지만 ${r.errors.length}개는 실패했어요:\n${r.errors.slice(0, 10).join('\n')}` : '적용했어요. 다시 검사하면 바뀐 결과를 볼 수 있어요.') + skip);
     loadLogs(); R = null; $('results').classList.add('hidden'); $('bar').classList.add('hidden');
   } catch (e) { alert('적용하지 못했어요: ' + e.message); } finally { $('applyBtn').disabled = false; }
 };

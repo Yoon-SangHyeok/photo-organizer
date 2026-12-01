@@ -26,6 +26,8 @@ function pickFolder() {
 }
 
 const body = req => new Promise((res, rej) => {
+  // decode as one stream: turning each chunk into text on its own breaks a Korean character split between chunks
+  req.setEncoding('utf8');
   let s = ''; req.on('data', d => (s += d)).on('end', () => { try { res(s ? JSON.parse(s) : {}); } catch (e) { rej(e); } });
 });
 const send = (res, code, data, type = 'application/json') => {
@@ -55,11 +57,13 @@ const routes = {
   },
   'POST /api/apply': async (req, res) => {
     const plan = await body(req);
-    // only act on files a scan in this session found
-    const ok = p => known.has(p);
-    if (![...plan.removes || [], ...(plan.metaWrites || []).map(m => m.path), ...(plan.organize?.files || []).map(f => f.path)].every(ok))
-      return send(res, 400, { error: '검사하지 않은 파일이 있어요. 프로그램을 다시 켰다면 다시 검사해 주세요.' });
-    await runJob(res, () => actions.apply(plan, progress));
+    // only act on files a scan in this session found; skip the rest and report how many
+    const skipped = new Set();
+    const ok = p => known.has(p) || (skipped.add(p), false);
+    plan.removes = (plan.removes || []).filter(ok);
+    plan.metaWrites = (plan.metaWrites || []).filter(m => ok(m.path));
+    if (plan.organize) plan.organize.files = (plan.organize.files || []).filter(f => ok(f.path));
+    await runJob(res, async () => ({ ...await actions.apply(plan, progress), skipped: skipped.size }));
   },
   'POST /api/logs': async (req, res) => send(res, 200, actions.listLogs((await body(req)).workDir)),
   'POST /api/undo': async (req, res) => {

@@ -101,3 +101,24 @@ test('scan, apply, undo', async () => {
   assert.deepStrictEqual(actions.listLogs(work), []);
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('server: a large plan with Korean paths survives chunked upload; unscanned files are skipped', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'po-srv-'));
+  const root = path.join(dir, '사진'), work = path.join(dir, 'work');
+  fs.mkdirSync(root);
+  const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#888' } }).png().toBuffer();
+  for (let i = 0; i < 300; i++) fs.writeFileSync(path.join(root, `가나다라마바사아자차카타파하_${i}.png`), png);
+  const srv = require('child_process').spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: '5181', NO_BROWSER: '1' } });
+  try {
+    await new Promise(r => srv.stdout.once('data', r));
+    const token = (await (await fetch('http://127.0.0.1:5181/')).text()).match(/[0-9a-f]{32}/)[0];
+    const api = async (p, data) => (await fetch('http://127.0.0.1:5181' + p, { method: 'POST', headers: { 'x-token': token }, body: JSON.stringify(data) })).json();
+    const paths = (await api('/api/scan', { roots: [root], workDir: work, similar: false })).files.map(f => f.path);
+    // ~700 KB of paths arrives in many chunks; dated-less organize entries are no-ops
+    const filler = Array(20).fill(paths.map(p => ({ path: p, date: null }))).flat();
+    const r = await api('/api/apply', { roots: [root], workDir: work, removes: [paths[0], path.join(root, '검사안한파일.png')], organize: { targetDir: '', pattern: '', files: filler } });
+    assert.deepStrictEqual(r.errors, []);
+    assert.strictEqual(r.skipped, 1);
+    assert.ok(!fs.existsSync(paths[0]), 'the scanned duplicate was moved');
+  } finally { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
