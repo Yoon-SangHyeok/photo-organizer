@@ -4,114 +4,189 @@
 <meta charset="utf-8">
 <title>사진 정리 도구</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --line:#dde1e6; --text:#1f2328; --muted:#656d76; --accent:#2f6feb; --keep:#1a7f37; --move:#cf222e; }
+  :root { --bg:#f6f7f9; --card:#fff; --line:#dde1e6; --text:#1f2328; --muted:#59636e; --accent:#2f6feb; --accent-soft:#eaf1fe; --keep:#1a7f37; --keep-soft:#e9f6ec; --move:#cf222e; --move-soft:#fdecec; }
   * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.5 "Segoe UI", "Malgun Gothic", sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:14px 24px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; }
+  ::selection { background:#cfe0fc; }
+  body { margin:0; font:14px/1.55 "Segoe UI", "Malgun Gothic", sans-serif; background:var(--bg); color:var(--text); accent-color:var(--accent); }
+  header { padding:14px 24px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
   header h1 { font-size:18px; margin:0; }
-  main { max-width:1200px; margin:0 auto; padding:20px 24px 80px; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
-  h2 { font-size:15px; margin:0 0 10px; }
-  .hint { color:var(--muted); font-size:13px; margin:0 0 10px; }
-  button { font:inherit; padding:5px 12px; border:1px solid var(--line); border-radius:6px; background:#f6f8fa; cursor:pointer; }
-  button:hover { background:#eef1f4; }
-  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  button.primary:disabled { opacity:.5; cursor:default; }
-  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
-  input[type=text] { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; width:100%; }
+  main { max-width:1200px; margin:0 auto; padding:20px 24px 96px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px; }
+  h2 { font-size:17px; margin:0 0 4px; }
+  h3 { font-size:13px; margin:18px 0 6px; color:var(--muted); font-weight:600; }
+  h3:first-of-type { margin-top:8px; }
+  .hint { color:var(--muted); font-size:13px; margin:0 0 12px; }
+  button { font:inherit; padding:5px 12px; border:1px solid var(--line); border-radius:6px; background:#f6f8fa; color:var(--text); cursor:pointer; }
+  button:hover:not(:disabled) { background:#eef1f4; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; padding:7px 16px; }
+  button.primary:hover:not(:disabled) { background:#2860d0; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  input[type=text] { font:inherit; padding:6px 9px; border:1px solid var(--line); border-radius:6px; width:100%; }
+  input[type=checkbox] { width:16px; height:16px; margin:0; flex:none; }
   .row { display:flex; gap:8px; align-items:center; margin:6px 0; }
   .row > .grow { flex:1; }
+  .field { display:block; font-weight:600; margin:14px 0 2px; }
   ol.order { margin:0; padding:0; list-style:none; }
-  ol.order li { display:flex; gap:8px; align-items:center; padding:6px 8px; border:1px solid var(--line); border-radius:6px; margin:4px 0; background:#fbfcfd; }
-  ol.order li .num { width:22px; color:var(--muted); }
-  ol.order li .label { flex:1; word-break:break-all; }
+  ol.order li { display:flex; gap:8px; align-items:center; padding:6px 8px; border:1px solid var(--line); border-radius:8px; margin:4px 0; background:#fbfcfd; }
+  ol.order li.off .label { color:var(--muted); text-decoration:line-through; }
+  ol.order li .num { width:20px; color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; }
+  ol.order li .label { flex:1; word-break:break-all; display:flex; gap:8px; align-items:center; cursor:pointer; }
+  ol.order li button { padding:2px 8px; }
+  .empty { color:var(--muted); font-size:13px; padding:8px 0; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-  progress { width:100%; height:10px; }
-  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  @media (max-width:860px) { .grid2 { grid-template-columns:1fr; } }
+  /* option rows: the whole row is the click target, title + one line of what it does */
+  .opt { display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border-radius:8px; cursor:pointer; }
+  .opt:hover { background:#f6f8fa; }
+  .opt input { margin-top:3px; }
+  .opt b { display:block; font-weight:600; }
+  .opt small { display:block; color:var(--muted); font-size:13px; }
+  .sub { margin:0 0 8px 36px; }
+  .scale { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
+  .scale input { flex:1; }
+  code { font:12px Consolas, monospace; background:#eef1f4; padding:1px 5px; border-radius:4px; }
+  .tokens { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:13px; color:var(--muted); margin:8px 0; }
+  .example { font-size:13px; margin:6px 0 0; }
+  .example b { font-family:Consolas, monospace; font-weight:600; color:var(--text); }
+  progress { width:100%; height:8px; margin-top:8px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:14px; }
   .tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; background:none; padding:8px 14px; }
   .tabs button[aria-selected=true] { border-bottom-color:var(--accent); font-weight:600; }
-  .group { border:1px solid var(--line); border-radius:8px; padding:10px; margin:10px 0; }
-  .group.off { opacity:.55; }
-  .group .ghead { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+  .count { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px 12px; background:#f6f8fa; border-radius:8px; margin-bottom:12px; }
+  .toolbar .sep { width:1px; align-self:stretch; background:var(--line); margin:0 4px; }
+  .toolbar span { font-size:13px; color:var(--muted); }
+  .group { border:1px solid var(--line); border-radius:12px; padding:12px; margin:10px 0; }
+  .group.off { background:#fafbfc; }
+  .group.off .cards { opacity:.5; }
+  .ghead { display:flex; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+  .ghead label { display:flex; gap:8px; align-items:center; font-weight:600; cursor:pointer; }
   .badge { font-size:12px; padding:1px 8px; border-radius:10px; background:#eef1f4; }
-  .badge.similar { background:#fff8c5; }
+  .badge.similar { background:#fff4c2; }
   .cards { display:flex; gap:10px; flex-wrap:wrap; }
-  .card { width:210px; border:2px solid var(--line); border-radius:8px; padding:6px; cursor:pointer; background:#fff; text-align:left; font:inherit; }
+  .card { width:210px; border:2px solid var(--line); border-radius:10px; padding:6px; cursor:pointer; background:#fff; text-align:left; font:inherit; }
   .card.keep { border-color:var(--keep); }
-  .card .thumb { height:140px; display:flex; align-items:center; justify-content:center; background:#f0f2f4; border-radius:4px; overflow:hidden; font-size:36px; }
+  .card .thumb { height:140px; display:flex; align-items:center; justify-content:center; background:#f0f2f4; border-radius:6px; overflow:hidden; color:var(--muted); font-size:13px; }
   .card img { max-width:100%; max-height:140px; }
-  .card .st { font-weight:600; font-size:12px; margin-top:4px; }
-  .card.keep .st { color:var(--keep); } .card:not(.keep) .st { color:var(--move); }
-  .card .meta { font-size:12px; color:var(--muted); word-break:break-all; }
+  .card .st { display:inline-block; font-weight:600; font-size:12px; margin-top:6px; padding:1px 8px; border-radius:10px; }
+  .card.keep .st { color:var(--keep); background:var(--keep-soft); }
+  .card:not(.keep) .st { color:var(--move); background:var(--move-soft); }
+  .group.off .card .st { color:var(--muted); background:#eef1f4; }
+  .card .meta { font-size:12px; color:var(--muted); word-break:break-all; margin-top:4px; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { border-bottom:1px solid var(--line); padding:6px; text-align:left; vertical-align:middle; }
+  th, td { border-bottom:1px solid var(--line); padding:7px 6px; text-align:left; vertical-align:middle; }
+  th { font-weight:600; color:var(--muted); }
+  th label { display:flex; gap:6px; align-items:center; cursor:pointer; white-space:nowrap; }
   td.path { word-break:break-all; }
-  td input[type=text] { width:170px; }
-  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:10px 24px; display:flex; gap:16px; align-items:center; }
-  .bar .sum { flex:1; color:var(--muted); }
+  td input[type=text] { width:170px; font-variant-numeric:tabular-nums; }
+  tr.na td { color:var(--muted); }
+  .logs .row { padding:8px 0; border-bottom:1px solid var(--line); margin:0; }
+  .logs .row:last-child { border-bottom:none; }
+  .logs .when { font-variant-numeric:tabular-nums; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); box-shadow:0 -4px 16px rgba(31,35,40,.06); padding:10px 24px; display:flex; gap:16px; align-items:center; }
+  .bar .sum { flex:1; display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font-size:13px; padding:2px 10px; border-radius:12px; background:var(--accent-soft); color:#1f4fb5; }
+  .chip.none { background:#eef1f4; color:var(--muted); }
   .err { color:var(--move); white-space:pre-wrap; }
-  .hidden { display:none; }
+  .hidden { display:none !important; }
 </style>
 </head>
 <body>
-<header><h1>📷 사진 정리 도구</h1><span class="hint" style="margin:0">아무것도 지우지 않아요. 중복은 작업 폴더로 옮기고, 모든 작업은 되돌릴 수 있어요.</span></header>
+<header><h1>사진 정리 도구</h1><span class="hint" style="margin:0">아무것도 지우지 않아요. 중복은 작업 폴더로 옮기고, 적용한 작업은 언제든 되돌릴 수 있어요.</span></header>
 <main>
   <section>
-    <h2>1. 검사할 폴더 (위에 있을수록 우선순위가 높아요)</h2>
-    <p class="hint">정리하고 싶은 사진이 들어 있는 폴더예요. 하위 폴더까지 모두 검사해요. "폴더 우선순위" 규칙을 쓰면 위쪽 폴더에 있는 사진을 남겨요.</p>
+    <h2>1. 폴더 정하기</h2>
+    <label class="field" for="rootInput">검사할 폴더</label>
+    <p class="hint">정리할 사진이 들어 있는 폴더예요. 하위 폴더까지 모두 검사해요. 여러 개를 넣으면 위에 있는 폴더가 우선이에요.</p>
     <ol class="order" id="roots"></ol>
-    <div class="row"><input type="text" id="rootInput" class="grow" placeholder="폴더 경로를 붙여넣거나 찾아보기를 누르세요" aria-label="추가할 폴더 경로">
+    <div class="row"><input type="text" id="rootInput" class="grow" placeholder="예: D:\사진">
       <button id="rootBrowse">찾아보기</button><button id="rootAdd">추가</button></div>
-    <div class="row" style="margin-top:12px"><label for="workDir" style="white-space:nowrap">작업 폴더</label>
-      <input type="text" id="workDir" class="grow" placeholder="빈 폴더를 정해 주세요. 중복 사진·원본 백업·작업 기록이 여기에 쌓여요">
+    <label class="field" for="workDir">작업 폴더</label>
+    <p class="hint">비어 있는 새 폴더를 골라 주세요. 옮겨진 중복 사진, 날짜를 바꾸기 전 원본, 되돌리기용 기록이 여기에 쌓여요.</p>
+    <div class="row"><input type="text" id="workDir" class="grow" placeholder="예: D:\사진정리_작업">
       <button data-browse="workDir">찾아보기</button></div>
   </section>
 
   <div class="grid2">
     <section>
-      <h2>2. 중복일 때 남길 사진 규칙</h2>
-      <p class="hint">위 규칙부터 비교하고, 비기면 다음 규칙으로 넘어가요. 체크를 끄면 그 규칙은 쓰지 않아요.</p>
+      <h2>2. 중복일 때 어떤 사진을 남길까요?</h2>
+      <p class="hint">1번 기준부터 비교해서 우열이 갈리면 그 사진을 남겨요. 같으면 다음 기준으로 넘어가요. 체크를 끈 기준은 건너뛰어요.</p>
       <ol class="order" id="rules"></ol>
     </section>
     <section>
       <h2>3. 옵션</h2>
-      <div class="row"><input type="checkbox" id="similar"><label for="similar">비슷한 사진도 찾기 (압축·크기 변경된 사본)</label></div>
-      <div class="row"><label for="threshold">비슷함 기준</label><input type="range" id="threshold" min="1" max="12"><span id="thresholdVal"></span></div>
-      <div class="row"><input type="checkbox" id="useMtime"><label for="useMtime">날짜를 못 찾으면 파일 생성·수정 시각 중 더 과거인 것 사용</label></div>
-      <div class="row"><input type="checkbox" id="organize"><label for="organize">적용할 때 남은 사진을 아래 폴더의 연도/월 폴더로 옮기기 (예: 2023\12\사진.jpg)</label></div>
-      <div class="row"><input type="text" id="targetDir" class="grow" placeholder="정리된 사진을 모을 폴더" aria-label="날짜별 정리 폴더">
-        <button data-browse="targetDir">찾아보기</button></div>
-      <div class="row"><input type="checkbox" id="rename"><label for="rename">적용할 때 남은 파일 이름을 날짜로 바꾸기</label></div>
-      <div class="row"><input type="text" id="pattern" class="grow" aria-label="파일 이름 규칙" aria-describedby="patternHint"></div>
-      <p class="hint" id="patternHint">{yyyy} 연 · {mm} 월 · {dd} 일 · {HH} 시 · {MM} 분 · {ss} 초 · {name} 원래 이름 그대로 · {rest} 원래 이름에서 날짜·시각을 뺀 나머지 (IMG_20231201_123456 → IMG). {name}은 이미 같은 날짜로 시작하면 날짜를 또 붙이지 않아요.<br>예: <b id="patternEx"></b></p>
+      <h3>검사할 때</h3>
+      <label class="opt"><input type="checkbox" id="similar"><span><b>비슷한 사진도 찾기</b>
+        <small>압축되거나 크기가 바뀐 사본까지 찾아요. 결과는 직접 확인한 뒤 고르게 돼요.</small></span></label>
+      <div class="sub" id="similarSub">
+        <label for="threshold" class="hint" style="display:block;margin:0 0 4px">얼마나 비슷해야 같은 사진으로 볼까요? <b id="thresholdVal"></b></label>
+        <div class="scale"><span>거의 똑같아야 함</span><input type="range" id="threshold" min="1" max="12"><span>조금 달라도 됨</span></div>
+      </div>
+      <label class="opt"><input type="checkbox" id="useMtime"><span><b>날짜를 못 찾으면 파일 시각 쓰기</b>
+        <small>메타데이터·파일명에 날짜가 없을 때, 파일을 만든 시각과 고친 시각 중 더 이른 것을 넣어요.</small></span></label>
+      <h3>적용할 때</h3>
+      <label class="opt"><input type="checkbox" id="organize"><span><b>연도/월 폴더로 옮기기</b>
+        <small>남은 사진을 아래 폴더 안의 <code>2023\12\</code> 같은 폴더로 옮겨요.</small></span></label>
+      <div class="sub" id="organizeSub">
+        <div class="row"><input type="text" id="targetDir" class="grow" placeholder="예: D:\정리된사진" aria-label="옮겨 담을 폴더">
+          <button data-browse="targetDir">찾아보기</button></div>
+      </div>
+      <label class="opt"><input type="checkbox" id="rename"><span><b>파일 이름을 날짜로 바꾸기</b>
+        <small>남은 사진의 이름을 아래 규칙대로 바꿔요. 확장자는 그대로예요.</small></span></label>
+      <div class="sub" id="renameSub">
+        <input type="text" id="pattern" aria-label="파일 이름 규칙" aria-describedby="patternEx">
+        <p class="example" id="patternEx"></p>
+        <div class="tokens">
+          <code>{yyyy}{mm}{dd}</code><span>연 · 월 · 일</span>
+          <code>{HH}{MM}{ss}</code><span>시 · 분 · 초</span>
+          <code>{rest}</code><span>원래 이름에서 날짜·시각을 뺀 부분 (IMG_20231201_123456 → IMG)</span>
+          <code>{name}</code><span>원래 이름 전체</span>
+        </div>
+      </div>
     </section>
   </div>
 
   <section>
-    <div class="row"><button class="primary" id="scanBtn">검사 시작 (아무것도 바꾸지 않아요)</button>
-      <span id="phase" class="hint" style="margin:0"></span></div>
+    <div class="row"><button class="primary" id="scanBtn">검사 시작</button>
+      <span id="phase" class="hint" style="margin:0">검사는 파일을 바꾸지 않아요. 결과를 보고 고른 다음 "적용하기"를 눌러야 바뀌어요.</span></div>
     <progress id="prog" value="0" max="1" class="hidden"></progress>
-    <div id="scanErr" class="err"></div>
+    <div id="scanErr" class="err" role="alert"></div>
   </section>
 
   <section id="results" class="hidden">
     <div class="tabs" role="tablist">
-      <button role="tab" data-tab="dupes" aria-selected="true">중복 사진</button>
-      <button role="tab" data-tab="meta" aria-selected="false">날짜 채우기</button>
+      <button role="tab" data-tab="dupes" aria-selected="true">중복 사진 <span class="count" id="dupeCount"></span></button>
+      <button role="tab" data-tab="meta" aria-selected="false">날짜 채우기 <span class="count" id="metaCount"></span></button>
     </div>
-    <div data-panel="dupes"><p class="hint">카드를 누르면 그 사진을 남길 사진으로 바꿔요. "같은 파일"은 기본으로 적용되고, "비슷한 사진"은 직접 확인한 뒤 체크하세요.</p><div id="groups"></div></div>
-    <div data-panel="meta" class="hidden"><p class="hint">메타데이터에 촬영 날짜가 없는 파일이에요. 날짜는 고칠 수 있어요 (형식: YYYY:MM:DD HH:mm:ss).</p>
-      <table><thead><tr><th><input type="checkbox" id="metaAll" aria-label="모두 선택"></th><th>파일</th><th>넣을 날짜</th><th>근거</th></tr></thead><tbody id="metaRows"></tbody></table>
-      <p class="hint" id="noDate"></p></div>
+    <div data-panel="dupes">
+      <p class="hint">초록 테두리 사진을 남기고 나머지는 작업 폴더로 옮겨요. 다른 사진을 누르면 그 사진을 남겨요. "비슷한 사진" 묶음은 처음에는 꺼져 있으니 확인하고 켜 주세요.</p>
+      <div class="toolbar" id="dupeTools">
+        <span>모든 묶음에서</span>
+        <button data-keep="first">맨 왼쪽 사진 남기기</button>
+        <button data-keep="last">맨 오른쪽 사진 남기기</button>
+        <button data-keep="rule">기준대로 되돌리기</button>
+        <i class="sep"></i>
+        <button data-on="all">모두 정리하기</button>
+        <button data-on="exact">같은 파일만 정리하기</button>
+        <button data-on="none">모두 건너뛰기</button>
+      </div>
+      <div id="groups"></div>
+    </div>
+    <div data-panel="meta" class="hidden">
+      <p class="hint">메타데이터에 촬영 날짜가 없는 파일이에요. 체크한 파일에 오른쪽 날짜를 넣어요. 날짜 칸은 직접 고칠 수 있어요 (형식: <code>2023:12:01 12:34:56</code>).</p>
+      <table><thead><tr><th><label><input type="checkbox" id="metaAll">날짜 넣기</label></th><th>파일</th><th>넣을 날짜</th><th>어디서 찾았나</th></tr></thead><tbody id="metaRows"></tbody></table>
+      <p class="hint" id="noDate" style="margin-top:10px"></p></div>
   </section>
 
   <section>
     <h2>작업 기록 · 되돌리기</h2>
-    <div id="logs"></div>
+    <p class="hint">적용할 때마다 기록이 하나씩 생겨요. 되돌리면 그 작업으로 옮기거나 바꾼 파일이 모두 원래대로 돌아가요.</p>
+    <div id="logs" class="logs"></div>
   </section>
 </main>
 
-<div class="bar hidden" id="bar"><span class="sum" id="summary"></span><button class="primary" id="applyBtn">적용하기</button></div>
+<div class="bar hidden" id="bar"><div class="sum" id="summary" aria-live="polite"></div><button class="primary" id="applyBtn">적용하기</button></div>
 
 <script>
 const TOKEN = '__TOKEN__';
@@ -121,7 +196,7 @@ const api = async (url, data) => {
   const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
 };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const RULES = { meta: '메타데이터(촬영 날짜) 있는 사진', resolution: '해상도가 높은 사진', folder: '우선순위 높은 폴더의 사진', oldest: '더 오래된 사진', size: '파일 크기가 큰 사진' };
+const RULES = { meta: '촬영 날짜(메타데이터)가 있는 사진', resolution: '해상도가 높은 사진', folder: '위쪽 검사 폴더에 있는 사진', oldest: '날짜가 더 오래된 사진', size: '파일 크기가 큰 사진' };
 
 // settings, saved between runs
 const S = Object.assign({ roots: [], workDir: '', rules: Object.keys(RULES).map(id => ({ id, on: id !== 'size' })),
@@ -132,38 +207,46 @@ function orderList(el, items, label, onChange, extra) {
   el.innerHTML = '';
   items.forEach((it, i) => {
     const li = document.createElement('li');
-    li.innerHTML = `<span class="num">${i + 1}</span>${extra ? extra(it, i) : ''}<span class="label">${esc(label(it))}</span>
+    li.innerHTML = `<span class="num">${i + 1}</span>${extra ? extra(it, i) : `<span class="label">${esc(label(it))}</span>`}
       <button aria-label="위로" ${i ? '' : 'disabled'}>↑</button><button aria-label="아래로" ${i < items.length - 1 ? '' : 'disabled'}>↓</button>`;
-    const [up, down] = li.querySelectorAll('button[aria-label]');
+    const btns = li.querySelectorAll('button[aria-label]');
+    const [up, down] = [btns[btns.length - 2], btns[btns.length - 1]];
     up.onclick = () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; onChange(); };
     down.onclick = () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; onChange(); };
     el.appendChild(li);
   });
 }
+const THRESH = t => t <= 3 ? '엄격' : t <= 8 ? '보통' : '느슨';
 function renderSettings() {
   orderList($('roots'), S.roots, r => r, () => { save(); renderSettings(); },
-    (r, i) => `<button aria-label="${esc(r)} 빼기" data-del="${i}">✕</button>`);
+    (r, i) => `<span class="label">${esc(r)}</span><button aria-label="${esc(r)} 목록에서 빼기" data-del="${i}">빼기</button>`);
+  if (!S.roots.length) $('roots').innerHTML = '<li class="empty" style="border:none;background:none">아직 폴더가 없어요. 아래에서 추가해 주세요.</li>';
   $('roots').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.roots.splice(+b.dataset.del, 1); save(); renderSettings(); });
   orderList($('rules'), S.rules, r => RULES[r.id], () => { save(); renderSettings(); },
-    (r, i) => `<input type="checkbox" aria-label="${RULES[r.id]} 사용" data-rule="${i}" ${r.on ? 'checked' : ''}>`);
-  $('rules').querySelectorAll('[data-rule]').forEach(c => c.onchange = () => { S.rules[+c.dataset.rule].on = c.checked; save(); });
+    (r, i) => `<label class="label"><input type="checkbox" data-rule="${i}" ${r.on ? 'checked' : ''}>${esc(RULES[r.id])}</label>`);
+  $('rules').querySelectorAll('li').forEach((li, i) => li.classList.toggle('off', !S.rules[i].on));
+  $('rules').querySelectorAll('[data-rule]').forEach(c => c.onchange = () => { S.rules[+c.dataset.rule].on = c.checked; save(); renderSettings(); });
   for (const k of ['workDir', 'targetDir', 'pattern']) $(k).value = S[k];
   for (const k of ['similar', 'useMtime', 'organize', 'rename']) $(k).checked = S[k];
-  $('patternEx').textContent = previewName(S.pattern);
-  $('threshold').value = S.threshold; $('thresholdVal').textContent = `${S.threshold} (작을수록 엄격)`;
+  $('similarSub').classList.toggle('hidden', !S.similar);
+  $('organizeSub').classList.toggle('hidden', !S.organize);
+  $('renameSub').classList.toggle('hidden', !S.rename);
+  $('patternEx').innerHTML = `예: IMG_20231201_123456.jpg → <b>${esc(previewName(S.pattern))}</b>`;
+  $('threshold').value = S.threshold; $('thresholdVal').textContent = `${THRESH(S.threshold)} (${S.threshold})`;
 }
-for (const k of ['workDir', 'targetDir']) $(k).onchange = () => { S[k] = $(k).value.trim(); save(); loadLogs(); };
-$('pattern').oninput = () => { S.pattern = $('pattern').value; save(); $('patternEx').textContent = previewName(S.pattern); };
+for (const k of ['workDir', 'targetDir']) $(k).onchange = () => { S[k] = $(k).value.trim(); save(); loadLogs(); updateSummary(); };
+$('pattern').oninput = () => { S.pattern = $('pattern').value; save(); $('patternEx').innerHTML = `예: IMG_20231201_123456.jpg → <b>${esc(previewName(S.pattern))}</b>`; };
 // same rules as renderName in lib/actions.js, for the live example only
 const previewName = pat => { const v = { yyyy: '2023', mm: '12', dd: '01', HH: '12', MM: '34', ss: '56' };
-  return (pat.replace(/{(yyyy|mm|dd|HH|MM|ss)}/g, (_, k) => v[k]).replace(/{rest}/g, 'IMG').replace('{name}', 'IMG_20231201_123456').replace(/[<>:"/\|?*]/g, '_').replace(/^[-_. ]+|[-_. ]+$/g, '') || 'IMG') + '.jpg'; };
-for (const k of ['similar', 'useMtime', 'organize', 'rename']) $(k).onchange = () => { S[k] = $(k).checked; save(); updateSummary(); };
+  return (pat.replace(/{(yyyy|mm|dd|HH|MM|ss)}/g, (_, k) => v[k]).replace(/{rest}/g, 'IMG').replace('{name}', 'IMG_20231201_123456').replace(/[<>:"/\\|?*]/g, '_').replace(/^[-_. ]+|[-_. ]+$/g, '') || 'IMG') + '.jpg'; };
+for (const k of ['similar', 'useMtime', 'organize', 'rename']) $(k).onchange = () => { S[k] = $(k).checked; save(); renderSettings(); updateSummary(); };
 $('threshold').oninput = () => { S.threshold = +$('threshold').value; save(); renderSettings(); };
-const addRoot = p => { p = p.trim(); if (p && !S.roots.includes(p)) { S.roots.push(p); save(); renderSettings(); } };
+const addRoot = p => { p = (p || '').trim(); if (p && !S.roots.includes(p)) { S.roots.push(p); save(); renderSettings(); } };
 $('rootAdd').onclick = () => { addRoot($('rootInput').value); $('rootInput').value = ''; };
+$('rootInput').onkeydown = e => { if (e.key === 'Enter') $('rootAdd').click(); };
 $('rootBrowse').onclick = async () => addRoot((await api('/api/pick-folder')).path);
 document.querySelectorAll('[data-browse]').forEach(b => b.onclick = async () => {
-  const p = (await api('/api/pick-folder')).path; if (p) { S[b.dataset.browse] = p; save(); renderSettings(); loadLogs(); }
+  const p = (await api('/api/pick-folder')).path; if (p) { S[b.dataset.browse] = p; save(); renderSettings(); loadLogs(); updateSummary(); }
 });
 renderSettings();
 
@@ -177,11 +260,12 @@ async function poll() {
 }
 async function withProgress(fn) {
   $('prog').classList.remove('hidden'); const t = setInterval(poll, 400);
-  try { return await fn(); } finally { clearInterval(t); await poll(); }
+  try { return await fn(); } finally { clearInterval(t); await poll(); $('prog').classList.add('hidden'); }
 }
 $('scanBtn').onclick = async () => {
   $('scanErr').textContent = '';
-  if (!S.workDir) return ($('scanErr').textContent = '작업 폴더를 먼저 정해 주세요.');
+  if (!S.roots.length) return ($('scanErr').textContent = '검사할 폴더를 먼저 추가해 주세요.');
+  if (!S.workDir) return ($('scanErr').textContent = '작업 폴더를 먼저 정해 주세요. 옮겨진 사진과 되돌리기 기록이 여기에 저장돼요.');
   $('scanBtn').disabled = true;
   try {
     const res = await withProgress(() => api('/api/scan', { roots: S.roots, workDir: S.workDir, folderPriority: S.roots,
@@ -189,58 +273,81 @@ $('scanBtn').onclick = async () => {
       organize: S.organize ? { targetDir: S.targetDir } : null }));
     R = res;
     R.byId = new Map(res.files.map(f => [f.id, f]));
-    R.groups.forEach(g => g.on = g.type === 'exact');
+    R.groups.forEach(g => { g.on = g.type === 'exact'; g.ruleKeep = g.keep; });
     R.proposals.forEach(p => p.on = p.writable);
-    $('phase').textContent = `파일 ${res.files.length}개 · 중복 묶음 ${res.groups.length}개 · 날짜 채울 파일 ${res.proposals.length}개`;
+    $('phase').textContent = `검사 완료: 파일 ${res.files.length}개 · 중복 묶음 ${res.groups.length}개 · 날짜 채울 파일 ${res.proposals.length}개`;
     renderResults();
-  } catch (e) { $('scanErr').textContent = e.message; } finally { $('scanBtn').disabled = false; }
+  } catch (e) { $('scanErr').textContent = '검사하지 못했어요: ' + e.message; } finally { $('scanBtn').disabled = false; }
 };
 
 const fmtSize = n => n > 1e6 ? (n / 1e6).toFixed(1) + 'MB' : Math.round(n / 1e3) + 'KB';
-const fmtDate = s => s ? new Date(s).toLocaleString('ko-KR') : '날짜 없음';
+const fmtDate = s => s ? new Date(s).toLocaleString('ko-KR') : '촬영 날짜 없음';
 const exifLocal = iso => { const d = new Date(iso), p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}:${p(d.getMonth() + 1)}:${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
 
-function renderResults() {
-  $('results').classList.remove('hidden'); $('bar').classList.remove('hidden');
-  $('groups').innerHTML = R.groups.length ? '' : '<p class="hint">중복 사진이 없어요.</p>';
+function renderGroups() {
+  $('dupeTools').classList.toggle('hidden', !R.groups.length);
+  $('groups').innerHTML = R.groups.length ? '' : '<p class="empty">중복 사진이 없어요.</p>';
   R.groups.forEach((g, gi) => {
     const div = document.createElement('div');
     div.className = 'group' + (g.on ? '' : ' off');
-    div.innerHTML = `<div class="ghead"><input type="checkbox" id="g${gi}" ${g.on ? 'checked' : ''}>
-      <label for="g${gi}">이 묶음 적용</label><span class="badge ${g.type}">${g.type === 'exact' ? '같은 파일' : '비슷한 사진'}</span>
-      <span class="hint" style="margin:0">${g.members.length}개</span></div><div class="cards"></div>`;
-    div.querySelector('input').onchange = e => { g.on = e.target.checked; div.classList.toggle('off', !g.on); updateSummary(); };
+    div.innerHTML = `<div class="ghead"><label><input type="checkbox" ${g.on ? 'checked' : ''}>이 묶음 정리하기</label>
+      <span class="badge ${g.type}">${g.type === 'exact' ? '같은 파일' : '비슷한 사진'}</span>
+      <span class="count">${g.members.length}장${g.on ? '' : ' · 건너뜀 (아무것도 옮기지 않아요)'}</span></div><div class="cards"></div>`;
+    div.querySelector('input').onchange = e => { g.on = e.target.checked; renderGroups(); updateSummary(); };
     const cards = div.querySelector('.cards');
     for (const id of g.members) {
       const f = R.byId.get(id), keep = id === g.keep;
       const b = document.createElement('button');
       b.className = 'card' + (keep ? ' keep' : '');
       b.setAttribute('aria-pressed', keep);
-      b.innerHTML = `<div class="thumb">${f.kind === 'image' ? `<img loading="lazy" alt="" src="/api/thumb?t=${TOKEN}&p=${encodeURIComponent(f.path)}">` : '🎬'}</div>
-        <div class="st">${keep ? '✔ 남김' : '→ 중복 폴더로 이동'}</div>
+      b.innerHTML = `<div class="thumb">${f.kind === 'image' ? `<img loading="lazy" alt="" src="/api/thumb?t=${TOKEN}&p=${encodeURIComponent(f.path)}">` : '동영상'}</div>
+        <span class="st">${!g.on ? '그대로 둠' : keep ? '남김' : '작업 폴더로 옮김'}</span>
         <div class="meta">${esc(f.path)}<br>${fmtSize(f.size)}${f.width ? ` · ${f.width}×${f.height}` : ''} · ${fmtDate(f.metaDate)}</div>`;
-      b.onclick = () => { g.keep = id; renderResults(); };
+      b.onclick = () => { g.keep = id; renderGroups(); updateSummary(); };
       cards.appendChild(b);
     }
     $('groups').appendChild(div);
   });
+}
+document.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => {
+  const k = b.dataset.keep;
+  R.groups.forEach(g => g.keep = k === 'first' ? g.members[0] : k === 'last' ? g.members[g.members.length - 1] : g.ruleKeep);
+  renderGroups(); updateSummary();
+});
+document.querySelectorAll('[data-on]').forEach(b => b.onclick = () => {
+  const k = b.dataset.on;
+  R.groups.forEach(g => g.on = k === 'all' || (k === 'exact' && g.type === 'exact'));
+  renderGroups(); updateSummary();
+});
 
-  $('metaRows').innerHTML = '';
+function renderMeta() {
+  $('metaRows').innerHTML = R.proposals.length ? '' : '<tr><td colspan="4" class="empty">날짜를 채울 파일이 없어요.</td></tr>';
   R.proposals.forEach(p => {
     const f = R.byId.get(p.id), tr = document.createElement('tr');
-    tr.innerHTML = `<td><input type="checkbox" aria-label="적용" ${p.on ? 'checked' : ''} ${p.writable ? '' : 'disabled'}></td>
-      <td class="path">${esc(f.path)}</td><td><input type="text" value="${esc(p.date)}" aria-label="넣을 날짜"></td>
-      <td>${esc(p.source)}${p.writable ? '' : ' · <b>이 형식은 날짜를 쓸 수 없어요</b>'}</td>`;
+    if (!p.writable) tr.className = 'na';
+    tr.innerHTML = `<td><input type="checkbox" aria-label="${esc(f.path)}에 날짜 넣기" ${p.on ? 'checked' : ''} ${p.writable ? '' : 'disabled'}></td>
+      <td class="path">${esc(f.path)}</td><td><input type="text" value="${esc(p.date)}" aria-label="넣을 날짜" ${p.writable ? '' : 'disabled'}></td>
+      <td>${esc(p.source)}${p.writable ? '' : '<br>이 형식은 날짜를 넣을 수 없어요'}</td>`;
     const [cb, inp] = tr.querySelectorAll('input');
-    cb.onchange = () => { p.on = cb.checked; updateSummary(); };
+    cb.onchange = () => { p.on = cb.checked; syncMetaAll(); updateSummary(); };
     inp.onchange = () => { p.date = inp.value.trim(); };
     $('metaRows').appendChild(tr);
   });
   $('noDate').textContent = R.noDate.length ? `날짜를 찾지 못한 파일 ${R.noDate.length}개는 그대로 둬요.` : '';
-  updateSummary(); loadLogs();
+  syncMetaAll();
 }
-$('metaAll').onchange = e => { R.proposals.forEach(p => p.on = p.writable && e.target.checked); renderResults(); };
+function syncMetaAll() {
+  const w = R.proposals.filter(p => p.writable), n = w.filter(p => p.on).length;
+  $('metaAll').checked = w.length > 0 && n === w.length; $('metaAll').indeterminate = n > 0 && n < w.length; $('metaAll').disabled = !w.length;
+}
+$('metaAll').onchange = e => { R.proposals.forEach(p => p.on = p.writable && e.target.checked); renderMeta(); updateSummary(); };
+
+function renderResults() {
+  $('results').classList.remove('hidden'); $('bar').classList.remove('hidden');
+  $('dupeCount').textContent = R.groups.length; $('metaCount').textContent = R.proposals.length;
+  renderGroups(); renderMeta(); updateSummary(); loadLogs();
+}
 
 document.querySelectorAll('[role=tab]').forEach(t => t.onclick = () => {
   document.querySelectorAll('[role=tab]').forEach(x => x.setAttribute('aria-selected', x === t));
@@ -261,35 +368,47 @@ function buildPlan() {
   }
   return { roots: S.roots, workDir: S.workDir, removes: removes.map(id => R.byId.get(id).path), metaWrites, organize };
 }
+function planItems(p) {
+  const items = [];
+  if (p.removes.length) items.push(`중복 ${p.removes.length}개 옮기기`);
+  if (p.metaWrites.length) items.push(`날짜 ${p.metaWrites.length}개 넣기`);
+  if (p.organize?.targetDir) items.push(`${p.organize.files.length}개 연도/월 폴더로 옮기기`);
+  if (p.organize?.pattern) items.push(`${p.organize.files.length}개 이름 바꾸기`);
+  return items;
+}
 function updateSummary() {
   if (!R) return;
-  const p = buildPlan();
-  $('summary').textContent = `중복 ${p.removes.length}개 이동 · 날짜 ${p.metaWrites.length}개 채우기` +
-    (p.organize ? ` · ${p.organize.files.length}개 ${[p.organize.targetDir && '날짜별 폴더로 정리', p.organize.pattern && '이름 바꾸기'].filter(Boolean).join('·')}` : '');
+  const items = planItems(buildPlan());
+  $('summary').innerHTML = items.length ? items.map(t => `<span class="chip">${esc(t)}</span>`).join('') : '<span class="chip none">적용할 항목이 없어요</span>';
+  $('applyBtn').disabled = !items.length;
 }
 $('applyBtn').onclick = async () => {
-  const p = buildPlan();
-  if (!p.removes.length && !p.metaWrites.length && !p.organize?.files.length) return alert('적용할 항목이 없어요.');
-  if (!confirm(`${$('summary').textContent}\n\n중복 사진은 "${S.workDir}\\중복"으로, 날짜를 바꾸는 파일의 원본은 "백업"으로 복사돼요.\n적용할까요?`)) return;
+  const p = buildPlan(), items = planItems(p);
+  if (!items.length) return;
+  if (S.organize && !S.targetDir) return alert('"연도/월 폴더로 옮기기"를 켰지만 옮겨 담을 폴더가 비어 있어요. 3. 옵션에서 폴더를 정해 주세요.');
+  if (!confirm(`다음 작업을 적용할까요?\n\n· ${items.join('\n· ')}\n\n중복 사진은 "${S.workDir}\\중복"으로 옮기고, 날짜를 넣는 파일의 원본은 "${S.workDir}\\백업"에 복사해 둬요. 작업 기록에서 되돌릴 수 있어요.`)) return;
   $('applyBtn').disabled = true;
   try {
     const r = await withProgress(() => api('/api/apply', p));
-    alert(r.errors.length ? `완료했지만 ${r.errors.length}개는 실패했어요:\n${r.errors.slice(0, 10).join('\n')}` : '완료했어요. 다시 검사하면 결과를 확인할 수 있어요.');
+    alert(r.errors.length ? `적용했지만 ${r.errors.length}개는 실패했어요:\n${r.errors.slice(0, 10).join('\n')}` : '적용했어요. 다시 검사하면 바뀐 결과를 볼 수 있어요.');
     loadLogs(); R = null; $('results').classList.add('hidden'); $('bar').classList.add('hidden');
-  } catch (e) { alert(e.message); } finally { $('applyBtn').disabled = false; }
+  } catch (e) { alert('적용하지 못했어요: ' + e.message); } finally { $('applyBtn').disabled = false; }
 };
 
+// log files are named by UTC ISO time with ':' and '.' replaced: 2026-12-01T07-50-12-345Z
+const logTime = f => { const m = /(\d{4})-(\d\d)-(\d\d)T(\d\d)-(\d\d)-(\d\d)/.exec(f);
+  return m ? new Date(Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6])).toLocaleString('ko-KR') : f; };
 async function loadLogs() {
   const logs = await api('/api/logs', { workDir: S.workDir }).catch(() => []);
-  $('logs').innerHTML = logs.length ? '' : '<p class="hint">아직 적용한 작업이 없어요.</p>';
-  logs.forEach(l => {
+  $('logs').innerHTML = logs.length ? '' : `<p class="empty">${S.workDir ? '아직 적용한 작업이 없어요.' : '작업 폴더를 정하면 기록이 여기에 보여요.'}</p>`;
+  logs.forEach((l, i) => {
     const row = document.createElement('div'); row.className = 'row';
-    row.innerHTML = `<span class="grow">${esc(l.split(/[\\/]/).pop())}</span><button>되돌리기</button>`;
+    row.innerHTML = `<span class="grow when">${esc(logTime(l.split(/[\\/]/).pop()))}에 적용${i === 0 ? ' <span class="badge">가장 최근</span>' : ''}</span><button>이 작업 되돌리기</button>`;
     row.querySelector('button').onclick = async () => {
-      if (!confirm('이 작업으로 옮기거나 바꾼 파일을 모두 원래대로 돌릴까요?')) return;
+      if (!confirm(`${logTime(l.split(/[\\/]/).pop())}에 적용한 작업을 되돌릴까요?\n이 작업으로 옮기거나 바꾼 파일이 모두 원래대로 돌아가요.`)) return;
       try { const r = await api('/api/undo', { logFile: l, workDir: S.workDir });
         alert(r.errors.length ? `되돌렸지만 ${r.errors.length}개는 실패했어요:\n${r.errors.slice(0, 10).join('\n')}` : `${r.count}개 작업을 되돌렸어요.`); loadLogs();
-      } catch (e) { alert(e.message); }
+      } catch (e) { alert('되돌리지 못했어요: ' + e.message); }
     };
     $('logs').appendChild(row);
   });
