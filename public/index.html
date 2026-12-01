@@ -81,6 +81,9 @@
       <div class="row"><input type="checkbox" id="organize"><label for="organize">적용할 때 남은 사진을 아래 폴더의 연도/월 폴더로 옮기기 (예: 2023\12\사진.jpg)</label></div>
       <div class="row"><input type="text" id="targetDir" class="grow" placeholder="정리된 사진을 모을 폴더" aria-label="날짜별 정리 폴더">
         <button data-browse="targetDir">찾아보기</button></div>
+      <div class="row"><input type="checkbox" id="rename"><label for="rename">적용할 때 남은 파일 이름을 날짜로 바꾸기</label></div>
+      <div class="row"><input type="text" id="pattern" class="grow" aria-label="파일 이름 규칙" aria-describedby="patternHint"></div>
+      <p class="hint" id="patternHint">{yyyy} 연 · {mm} 월 · {dd} 일 · {HH} 시 · {MM} 분 · {ss} 초 · {name} 원래 이름 그대로 · {rest} 원래 이름에서 날짜·시각을 뺀 나머지 (IMG_20231201_123456 → IMG). {name}은 이미 같은 날짜로 시작하면 날짜를 또 붙이지 않아요.<br>예: <b id="patternEx"></b></p>
     </section>
   </div>
 
@@ -122,7 +125,7 @@ const RULES = { meta: '메타데이터(촬영 날짜) 있는 사진', resolution
 
 // settings, saved between runs
 const S = Object.assign({ roots: [], workDir: '', rules: Object.keys(RULES).map(id => ({ id, on: id !== 'size' })),
-  similar: true, threshold: 6, useMtime: false, organize: false, targetDir: '' }, JSON.parse(localStorage.getItem('po') || '{}'));
+  similar: true, threshold: 6, useMtime: false, organize: false, targetDir: '', rename: false, pattern: '{yyyy}{mm}{dd}_{HH}{MM}{ss}_{rest}' }, JSON.parse(localStorage.getItem('po') || '{}'));
 const save = () => localStorage.setItem('po', JSON.stringify(S));
 
 function orderList(el, items, label, onChange, extra) {
@@ -144,12 +147,17 @@ function renderSettings() {
   orderList($('rules'), S.rules, r => RULES[r.id], () => { save(); renderSettings(); },
     (r, i) => `<input type="checkbox" aria-label="${RULES[r.id]} 사용" data-rule="${i}" ${r.on ? 'checked' : ''}>`);
   $('rules').querySelectorAll('[data-rule]').forEach(c => c.onchange = () => { S.rules[+c.dataset.rule].on = c.checked; save(); });
-  for (const k of ['workDir', 'targetDir']) $(k).value = S[k];
-  for (const k of ['similar', 'useMtime', 'organize']) $(k).checked = S[k];
+  for (const k of ['workDir', 'targetDir', 'pattern']) $(k).value = S[k];
+  for (const k of ['similar', 'useMtime', 'organize', 'rename']) $(k).checked = S[k];
+  $('patternEx').textContent = previewName(S.pattern);
   $('threshold').value = S.threshold; $('thresholdVal').textContent = `${S.threshold} (작을수록 엄격)`;
 }
 for (const k of ['workDir', 'targetDir']) $(k).onchange = () => { S[k] = $(k).value.trim(); save(); loadLogs(); };
-for (const k of ['similar', 'useMtime', 'organize']) $(k).onchange = () => { S[k] = $(k).checked; save(); updateSummary(); };
+$('pattern').oninput = () => { S.pattern = $('pattern').value; save(); $('patternEx').textContent = previewName(S.pattern); };
+// same rules as renderName in lib/actions.js, for the live example only
+const previewName = pat => { const v = { yyyy: '2023', mm: '12', dd: '01', HH: '12', MM: '34', ss: '56' };
+  return (pat.replace(/{(yyyy|mm|dd|HH|MM|ss)}/g, (_, k) => v[k]).replace(/{rest}/g, 'IMG').replace('{name}', 'IMG_20231201_123456').replace(/[<>:"/\|?*]/g, '_').replace(/^[-_. ]+|[-_. ]+$/g, '') || 'IMG') + '.jpg'; };
+for (const k of ['similar', 'useMtime', 'organize', 'rename']) $(k).onchange = () => { S[k] = $(k).checked; save(); updateSummary(); };
 $('threshold').oninput = () => { S.threshold = +$('threshold').value; save(); renderSettings(); };
 const addRoot = p => { p = p.trim(); if (p && !S.roots.includes(p)) { S.roots.push(p); save(); renderSettings(); } };
 $('rootAdd').onclick = () => { addRoot($('rootInput').value); $('rootInput').value = ''; };
@@ -244,11 +252,12 @@ function buildPlan() {
   const removed = new Set(removes);
   const metaWrites = R.proposals.filter(p => p.on && !removed.has(p.id)).map(p => ({ path: R.byId.get(p.id).path, date: p.date }));
   let organize = null;
-  if (S.organize && S.targetDir) {
+  const targetDir = S.organize ? S.targetDir : '', pattern = S.rename ? S.pattern.trim() : '';
+  if (targetDir || pattern) {
     const written = new Map(metaWrites.map(m => [m.path, m.date]));
     const files = R.files.filter(f => !removed.has(f.id))
       .map(f => ({ path: f.path, date: written.get(f.path) || (f.metaDate && exifLocal(f.metaDate)) })).filter(f => f.date);
-    organize = { targetDir: S.targetDir, files };
+    organize = { targetDir, pattern, files };
   }
   return { roots: S.roots, workDir: S.workDir, removes: removes.map(id => R.byId.get(id).path), metaWrites, organize };
 }
@@ -256,7 +265,7 @@ function updateSummary() {
   if (!R) return;
   const p = buildPlan();
   $('summary').textContent = `중복 ${p.removes.length}개 이동 · 날짜 ${p.metaWrites.length}개 채우기` +
-    (p.organize ? ` · ${p.organize.files.length}개 날짜별 폴더로 정리` : '');
+    (p.organize ? ` · ${p.organize.files.length}개 ${[p.organize.targetDir && '날짜별 폴더로 정리', p.organize.pattern && '이름 바꾸기'].filter(Boolean).join('·')}` : '');
 }
 $('applyBtn').onclick = async () => {
   const p = buildPlan();

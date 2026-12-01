@@ -34,6 +34,22 @@ test('keep-rule chain falls through to the next rule on ties', () => {
   assert.strictEqual([b, a].sort(core.makeComparator(['oldest'], []))[0], b);
 });
 
+test('rename pattern', () => {
+  const d = new Date(2023, 11, 1, 12, 34, 56);
+  assert.strictEqual(actions.renderName('{yyyy}{mm}{dd}_{name}', d, 'C:/a/IMG 1-2.JPG'), '20231201_IMG 1-2.JPG');
+  assert.strictEqual(actions.renderName('{yyyy}{mm}{dd}_{name}', d, 'C:/a/20231201_IMG.jpg'), '20231201_IMG.jpg'); // no double prefix
+  assert.strictEqual(actions.renderName('{yyyy}-{mm}-{dd} {HH}{MM}{ss}', d, 'C:/a/x.png'), '2023-12-01 123456.png');
+  const r = n => actions.renderName('{yyyy}{mm}{dd}_{rest}', d, 'C:/a/' + n + '.jpg');
+  assert.strictEqual(r('IMG_20231201_123456'), '20231201_IMG.jpg');
+  assert.strictEqual(r('KakaoTalk_20231201_123456789'), '20231201_KakaoTalk.jpg');
+  assert.strictEqual(r('IMG_20231201_123456_HDR'), '20231201_IMG_HDR.jpg');
+  assert.strictEqual(r('Screenshot_20231201-123456'), '20231201_Screenshot.jpg');
+  assert.strictEqual(r('2023-12-01 09.15.30'), '20231201.jpg'); // nothing left: no trailing _
+  assert.strictEqual(r('1701388800000'), '20231201.jpg');
+  assert.strictEqual(r('IMG_1234'), '20231201_IMG_1234.jpg'); // no date in name: kept whole
+  assert.strictEqual(actions.renderName('a:b|{name}', d, 'C:/a/x.jpg'), 'a_b_x.jpg');
+});
+
 test('scan, apply, undo', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'po-'));
   const photos = path.join(root, 'photos'), work = path.join(root, 'work'), sorted = path.join(root, 'sorted');
@@ -68,18 +84,19 @@ test('scan, apply, undo', async () => {
   const kept = r.files.find(f => f.id === exact.keep).path;
   const res = await actions.apply({
     roots: [photos], workDir: work, removes: [dup], metaWrites: [{ path: kept, date: '2023:12:01 12:34:56' }],
-    organize: { targetDir: sorted, files: [{ path: kept, date: '2023:12:01 12:34:56' }] },
+    organize: { targetDir: sorted, pattern: '{yyyy}{mm}{dd}_{name}', files: [{ path: kept, date: '2023:12:01 12:34:56' }, { path: noName, date: '2015:06:01 10:00:00' }] },
   });
   assert.deepStrictEqual(res.errors, []);
   assert.ok(!fs.existsSync(dup) && !fs.existsSync(kept));
-  const moved = path.join(sorted, '2023', '12', path.basename(kept));
+  const moved = path.join(sorted, '2023', '12', actions.renderName('{yyyy}{mm}{dd}_{name}', new Date(2023, 11, 1), kept));
+  assert.ok(fs.existsSync(path.join(sorted, '2015', '06', '20150601_noname.png')));
   assert.ok(fs.existsSync(moved));
   const t = await exiftool.read(moved);
   assert.strictEqual(dates.toExif(t.DateTimeOriginal.toDate()), '2023:12:01 12:34:56');
 
   const u = await actions.undo(res.logFile);
   assert.deepStrictEqual(u.errors, []);
-  assert.ok(fs.existsSync(dup) && fs.existsSync(kept));
+  assert.ok(fs.existsSync(dup) && fs.existsSync(kept) && fs.existsSync(noName));
   assert.ok(fs.readFileSync(kept).equals(before), 'original bytes restored');
   assert.deepStrictEqual(actions.listLogs(work), []);
   fs.rmSync(root, { recursive: true, force: true });
