@@ -48,16 +48,17 @@ const routes = {
     for (const r of opts.roots) if (!fs.existsSync(r)) return send(res, 400, { error: '폴더가 없어요: ' + r });
     await runJob(res, async () => {
       lastScan = await core.scan({ ...opts, exclude: [opts.workDir, opts.organize?.targetDir].filter(Boolean) }, progress);
-      known = new Set(lastScan.files.map(f => f.path));
+      // add, don't replace: a tab still showing an earlier scan (another tab rescanned) must be able to apply
+      for (const f of lastScan.files) known.add(f.path);
       return lastScan;
     });
   },
   'POST /api/apply': async (req, res) => {
     const plan = await body(req);
-    // only act on files from the last scan
+    // only act on files a scan in this session found
     const ok = p => known.has(p);
     if (![...plan.removes || [], ...(plan.metaWrites || []).map(m => m.path), ...(plan.organize?.files || []).map(f => f.path)].every(ok))
-      return send(res, 400, { error: '마지막 검사에 없는 파일이 있어요. 다시 검사해 주세요.' });
+      return send(res, 400, { error: '검사하지 않은 파일이 있어요. 프로그램을 다시 켰다면 다시 검사해 주세요.' });
     await runJob(res, () => actions.apply(plan, progress));
   },
   'POST /api/logs': async (req, res) => send(res, 200, actions.listLogs((await body(req)).workDir)),

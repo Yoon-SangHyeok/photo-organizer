@@ -285,10 +285,20 @@ const fmtDate = s => s ? new Date(s).toLocaleString('ko-KR') : '촬영 날짜 �
 const exifLocal = iso => { const d = new Date(iso), p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}:${p(d.getMonth() + 1)}:${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
 
+// Draw a page at a time: tens of thousands of cards and rows at once freeze the browser.
+const PAGE = 100;
+const shown = { groups: PAGE, meta: PAGE };
+const moreBtn = (left, what, key, render) => {
+  const b = document.createElement('button');
+  b.textContent = `${what} ${Math.min(PAGE, left)}개 더 보기 (안 보이는 ${left}개도 지금 설정대로 적용돼요)`;
+  b.onclick = () => { shown[key] += PAGE; render(); };
+  return b;
+};
+
 function renderGroups() {
   $('dupeTools').classList.toggle('hidden', !R.groups.length);
   $('groups').innerHTML = R.groups.length ? '' : '<p class="empty">중복 사진이 없어요.</p>';
-  R.groups.forEach((g, gi) => {
+  R.groups.slice(0, shown.groups).forEach((g, gi) => {
     const div = document.createElement('div');
     div.className = 'group' + (g.on ? '' : ' off');
     div.innerHTML = `<div class="ghead"><label><input type="checkbox" ${g.on ? 'checked' : ''}>이 묶음 정리하기</label>
@@ -309,6 +319,7 @@ function renderGroups() {
     }
     $('groups').appendChild(div);
   });
+  if (R.groups.length > shown.groups) $('groups').appendChild(moreBtn(R.groups.length - shown.groups, '묶음', 'groups', renderGroups));
 }
 document.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => {
   const k = b.dataset.keep;
@@ -323,7 +334,7 @@ document.querySelectorAll('[data-on]').forEach(b => b.onclick = () => {
 
 function renderMeta() {
   $('metaRows').innerHTML = R.proposals.length ? '' : '<tr><td colspan="4" class="empty">날짜를 채울 파일이 없어요.</td></tr>';
-  R.proposals.forEach(p => {
+  R.proposals.slice(0, shown.meta).forEach(p => {
     const f = R.byId.get(p.id), tr = document.createElement('tr');
     if (!p.writable) tr.className = 'na';
     tr.innerHTML = `<td><input type="checkbox" aria-label="${esc(f.path)}에 날짜 넣기" ${p.on ? 'checked' : ''} ${p.writable ? '' : 'disabled'}></td>
@@ -334,6 +345,11 @@ function renderMeta() {
     inp.onchange = () => { p.date = inp.value.trim(); };
     $('metaRows').appendChild(tr);
   });
+  if (R.proposals.length > shown.meta) {
+    const tr = document.createElement('tr'), td = document.createElement('td');
+    td.colSpan = 4; td.appendChild(moreBtn(R.proposals.length - shown.meta, '파일', 'meta', renderMeta)); tr.appendChild(td);
+    $('metaRows').appendChild(tr);
+  }
   $('noDate').textContent = R.noDate.length ? `날짜를 찾지 못한 파일 ${R.noDate.length}개는 그대로 둬요.` : '';
   syncMetaAll();
 }
@@ -344,6 +360,7 @@ function syncMetaAll() {
 $('metaAll').onchange = e => { R.proposals.forEach(p => p.on = p.writable && e.target.checked); renderMeta(); updateSummary(); };
 
 function renderResults() {
+  shown.groups = shown.meta = PAGE;
   $('results').classList.remove('hidden'); $('bar').classList.remove('hidden');
   $('dupeCount').textContent = R.groups.length; $('metaCount').textContent = R.proposals.length;
   renderGroups(); renderMeta(); updateSummary(); loadLogs();
