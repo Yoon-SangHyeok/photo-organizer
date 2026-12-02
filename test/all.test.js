@@ -50,6 +50,41 @@ test('rename pattern', () => {
   assert.strictEqual(actions.renderName('a:b|{name}', d, 'C:/a/x.jpg'), 'a_b_x.jpg');
 });
 
+test('name date replaced in place', () => {
+  const d = new Date(2023, 11, 5, 10, 10, 10);
+  assert.strictEqual(dates.replaceNameDate('IMG_20231201_123456_HDR', d), 'IMG_20231205_101010_HDR');
+  assert.strictEqual(dates.replaceNameDate('KakaoTalk_20231201_123456789', d), 'KakaoTalk_20231205_101010000');
+  assert.strictEqual(dates.replaceNameDate('2023-12-01 09.15.30', d), '2023-12-05 10.10.10');
+  assert.strictEqual(dates.replaceNameDate('photo_20231201', d), 'photo_20231205');
+  assert.strictEqual(dates.replaceNameDate('1701388800000', d), String(d.getTime()));
+  assert.strictEqual(dates.replaceNameDate('IMG_1234', d), 'IMG_1234');
+});
+
+test('date mismatch: found, fixed both ways, undone', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'po-mm-'));
+  const work = path.join(root, 'work'), dir = path.join(root, 'p');
+  fs.mkdirSync(dir);
+  const mk = async n => { const p = path.join(dir, n);
+    await sharp({ create: { width: 8, height: 8, channels: 3, background: '#555' } }).jpeg().toFile(p);
+    await exiftool.write(p, { AllDates: '2024:03:05 07:08:09' }, { writeArgs: ['-overwrite_original'] }); return p; };
+  const a = await mk('IMG_20231201_123456.jpg'), b = await mk('photo_20231201.jpg'), same = await mk('IMG_20240305_000000.jpg');
+  const r = await core.scan({ roots: [dir], exclude: [work], findDupes: false });
+  assert.strictEqual(r.groups.length, 0);
+  const mm = id => r.mismatches.find(m => r.files[m.id].path === id);
+  assert.strictEqual(r.mismatches.length, 2);
+  assert.ok(!mm(same), 'same day is not a mismatch');
+  assert.strictEqual(mm(a).newName, 'IMG_20240305_070809.jpg');
+  assert.strictEqual(mm(b).nameDate, '2023:12:01 07:08:09', 'date-only name keeps the metadata time');
+  const res = await actions.apply({ roots: [dir], workDir: work, renames: [{ path: a, date: mm(a).metaDate }], metaWrites: [{ path: b, date: mm(b).nameDate }] });
+  assert.deepStrictEqual(res.errors, []);
+  assert.ok(fs.existsSync(path.join(dir, 'IMG_20240305_070809.jpg')) && !fs.existsSync(a));
+  assert.strictEqual(dates.toExif((await exiftool.read(b)).DateTimeOriginal.toDate()), '2023:12:01 07:08:09');
+  await actions.undo(res.logFile);
+  assert.ok(fs.existsSync(a));
+  assert.strictEqual(dates.toExif((await exiftool.read(b)).DateTimeOriginal.toDate()), '2024:03:05 07:08:09');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
 test('scan, apply, undo', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'po-'));
   const photos = path.join(root, 'photos'), work = path.join(root, 'work'), sorted = path.join(root, 'sorted');

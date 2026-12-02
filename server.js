@@ -62,6 +62,7 @@ const routes = {
     const ok = p => known.has(p) || (skipped.add(p), false);
     plan.removes = (plan.removes || []).filter(ok);
     plan.metaWrites = (plan.metaWrites || []).filter(m => ok(m.path));
+    plan.renames = (plan.renames || []).filter(m => ok(m.path));
     if (plan.organize) plan.organize.files = (plan.organize.files || []).filter(f => ok(f.path));
     await runJob(res, async () => ({ ...await actions.apply(plan, progress), skipped: skipped.size }));
   },

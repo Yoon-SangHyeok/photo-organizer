@@ -43,6 +43,16 @@
   .opt b { display:block; font-weight:600; }
   .opt small { display:block; color:var(--muted); font-size:13px; }
   .sub { margin:0 0 8px 36px; }
+  .modes { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  @media (max-width:860px) { .modes { grid-template-columns:1fr 1fr; } }
+  .mode { display:flex; gap:10px; align-items:flex-start; padding:12px; border:1px solid var(--line); border-radius:10px; cursor:pointer; }
+  .mode:hover { background:#f6f8fa; }
+  .mode:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
+  .mode input { margin-top:4px; flex:none; }
+  .mode b { display:block; }
+  .mode small { display:block; color:var(--muted); font-size:13px; margin-top:2px; }
+  td select { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:6px; max-width:100%; }
+  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
   .scale { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
   .scale input { flex:1; }
   code { font:12px Consolas, monospace; background:#eef1f4; padding:1px 5px; border-radius:4px; }
@@ -96,7 +106,22 @@
 <header><h1>사진 정리 도구</h1><span class="hint" style="margin:0">아무것도 지우지 않아요. 중복은 작업 폴더로 옮기고, 적용한 작업은 언제든 되돌릴 수 있어요.</span></header>
 <main>
   <section>
-    <h2>1. 폴더 정하기</h2>
+    <h2>1. 무엇을 할까요?</h2>
+    <p class="hint">하나를 고르면 그 작업에 필요한 설정만 보여요.</p>
+    <div class="modes" role="radiogroup" aria-label="할 일">
+      <label class="mode"><input type="radio" name="mode" value="dupes"><span><b>중복 사진 정리</b>
+        <small>같은 사진을 찾아 하나만 남기고, 나머지는 작업 폴더로 옮겨요.</small></span></label>
+      <label class="mode"><input type="radio" name="mode" value="rename"><span><b>날짜 넣고 이름 바꾸기</b>
+        <small>촬영 날짜가 없는 파일에 날짜를 넣고, 파일 이름을 날짜 규칙대로 바꿔요.</small></span></label>
+      <label class="mode"><input type="radio" name="mode" value="mismatch"><span><b>날짜 불일치 고치기</b>
+        <small>파일명 날짜와 촬영 날짜가 다른 파일을 찾아, 둘 중 한쪽에 맞춰요.</small></span></label>
+      <label class="mode"><input type="radio" name="mode" value="all"><span><b>전부 한 번에</b>
+        <small>세 가지를 함께 하고, 옵션은 직접 정해요.</small></span></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. 폴더 정하기</h2>
     <label class="field" for="rootInput">검사할 폴더</label>
     <p class="hint">정리할 사진이 들어 있는 폴더예요. 하위 폴더까지 모두 검사해요. 여러 개를 넣으면 위에 있는 폴더가 우선이에요.</p>
     <ol class="order" id="roots"></ol>
@@ -108,23 +133,28 @@
       <button data-browse="workDir">찾아보기</button></div>
   </section>
 
-  <div class="grid2">
-    <section>
-      <h2>2. 중복일 때 어떤 사진을 남길까요?</h2>
+  <div class="grid2" id="settingsGrid">
+    <section id="rulesBox">
+      <h2>중복일 때 어떤 사진을 남길까요?</h2>
       <p class="hint">1번 기준부터 비교해서 우열이 갈리면 그 사진을 남겨요. 같으면 다음 기준으로 넘어가요. 체크를 끈 기준은 건너뛰어요.</p>
       <ol class="order" id="rules"></ol>
     </section>
-    <section>
-      <h2>3. 옵션</h2>
+    <section id="optionsBox">
+      <h2>옵션</h2>
+      <div id="optScan">
       <h3>검사할 때</h3>
+      <div id="optSimilar">
       <label class="opt"><input type="checkbox" id="similar"><span><b>비슷한 사진도 찾기</b>
         <small>압축되거나 크기가 바뀐 사본까지 찾아요. 결과는 직접 확인한 뒤 고르게 돼요.</small></span></label>
       <div class="sub" id="similarSub">
         <label for="threshold" class="hint" style="display:block;margin:0 0 4px">얼마나 비슷해야 같은 사진으로 볼까요? <b id="thresholdVal"></b></label>
         <div class="scale"><span>거의 똑같아야 함</span><input type="range" id="threshold" min="1" max="12"><span>조금 달라도 됨</span></div>
       </div>
-      <label class="opt"><input type="checkbox" id="useMtime"><span><b>날짜를 못 찾으면 파일 시각 쓰기</b>
+      </div>
+      <label class="opt" id="optMtime"><input type="checkbox" id="useMtime"><span><b>날짜를 못 찾으면 파일 시각 쓰기</b>
         <small>메타데이터·파일명에 날짜가 없을 때, 파일을 만든 시각과 고친 시각 중 더 이른 것을 넣어요.</small></span></label>
+      </div>
+      <div id="optApply">
       <h3>적용할 때</h3>
       <label class="opt"><input type="checkbox" id="organize"><span><b>연도/월 폴더로 옮기기</b>
         <small>남은 사진을 아래 폴더 안의 <code>2023\12\</code> 같은 폴더로 옮겨요.</small></span></label>
@@ -132,7 +162,7 @@
         <div class="row"><input type="text" id="targetDir" class="grow" placeholder="예: D:\정리된사진" aria-label="옮겨 담을 폴더">
           <button data-browse="targetDir">찾아보기</button></div>
       </div>
-      <label class="opt"><input type="checkbox" id="rename"><span><b>파일 이름을 날짜로 바꾸기</b>
+      <label class="opt" id="renameOpt"><input type="checkbox" id="rename"><span><b>파일 이름을 날짜로 바꾸기</b>
         <small>남은 사진의 이름을 아래 규칙대로 바꿔요. 확장자는 그대로예요.</small></span></label>
       <div class="sub" id="renameSub">
         <input type="text" id="pattern" aria-label="파일 이름 규칙" aria-describedby="patternEx">
@@ -143,6 +173,7 @@
           <code>{rest}</code><span>원래 이름에서 날짜·시각을 뺀 부분 (IMG_20231201_123456 → IMG)</span>
           <code>{name}</code><span>원래 이름 전체</span>
         </div>
+      </div>
       </div>
     </section>
   </div>
@@ -158,6 +189,7 @@
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="dupes" aria-selected="true">중복 사진 <span class="count" id="dupeCount"></span></button>
       <button role="tab" data-tab="meta" aria-selected="false">날짜 채우기 <span class="count" id="metaCount"></span></button>
+      <button role="tab" data-tab="mis" aria-selected="false">날짜 불일치 <span class="count" id="misCount"></span></button>
     </div>
     <div data-panel="dupes">
       <p class="hint">초록 테두리 사진을 남기고 나머지는 작업 폴더로 옮겨요. 다른 사진을 누르면 그 사진을 남겨요. "비슷한 사진" 묶음은 처음에는 꺼져 있으니 확인하고 켜 주세요.</p>
@@ -177,6 +209,17 @@
       <p class="hint">메타데이터에 촬영 날짜가 없는 파일이에요. 체크한 파일에 오른쪽 날짜를 넣어요. 날짜 칸은 직접 고칠 수 있어요 (형식: <code>2023:12:01 12:34:56</code>).</p>
       <table><thead><tr><th><label><input type="checkbox" id="metaAll">날짜 넣기</label></th><th>파일</th><th>넣을 날짜</th><th>어디서 찾았나</th></tr></thead><tbody id="metaRows"></tbody></table>
       <p class="hint" id="noDate" style="margin-top:10px"></p></div>
+    <div data-panel="mis" class="hidden">
+      <p class="hint">파일명에 적힌 날짜와 메타데이터의 촬영 날짜가 서로 다른 날인 파일이에요. 파일마다 어느 쪽에 맞출지 고르세요.
+        <br>KakaoTalk_처럼 메신저가 붙인 이름은 찍은 날이 아니라 받은 날일 수 있어요. 이런 파일은 "파일명 고치기"가 맞을 때가 많아요.</p>
+      <div class="toolbar" id="misTools">
+        <span>모든 파일을</span>
+        <button data-fix="name">파일명 고치기</button>
+        <button data-fix="meta">촬영 날짜 고치기</button>
+        <button data-fix="">건너뛰기</button>
+      </div>
+      <table><thead><tr><th>파일</th><th>촬영 날짜 (메타데이터)</th><th>파일명 날짜</th><th>어떻게 고칠까요?</th></tr></thead><tbody id="misRows"></tbody></table>
+    </div>
   </section>
 
   <section>
@@ -200,8 +243,13 @@ const RULES = { meta: '촬영 날짜(메타데이터)가 있는 사진', resolut
 
 // settings, saved between runs
 const S = Object.assign({ roots: [], workDir: '', rules: Object.keys(RULES).map(id => ({ id, on: id !== 'size' })),
-  similar: true, threshold: 6, useMtime: false, organize: false, targetDir: '', rename: false, pattern: '{yyyy}{mm}{dd}_{HH}{MM}{ss}_{rest}' }, JSON.parse(localStorage.getItem('po') || '{}'));
+  similar: true, threshold: 6, useMtime: false, organize: false, targetDir: '', rename: false, pattern: '{yyyy}{mm}{dd}_{HH}{MM}{ss}_{rest}',
+  mode: 'dupes' }, JSON.parse(localStorage.getItem('po') || '{}'));
 const save = () => localStorage.setItem('po', JSON.stringify(S));
+// which parts each task uses
+const USES = { dupes: ['dupes'], rename: ['meta', 'rename'], mismatch: ['mis'], all: ['dupes', 'meta', 'mis'] };
+const uses = (part, mode = S.mode) => USES[mode].includes(part);
+const renameOn = (mode = S.mode) => mode === 'rename' || (mode === 'all' && S.rename);
 
 function orderList(el, items, label, onChange, extra) {
   el.innerHTML = '';
@@ -228,9 +276,16 @@ function renderSettings() {
   $('rules').querySelectorAll('[data-rule]').forEach(c => c.onchange = () => { S.rules[+c.dataset.rule].on = c.checked; save(); renderSettings(); });
   for (const k of ['workDir', 'targetDir', 'pattern']) $(k).value = S[k];
   for (const k of ['similar', 'useMtime', 'organize', 'rename']) $(k).checked = S[k];
+  document.querySelectorAll('[name=mode]').forEach(r => r.checked = r.value === S.mode);
+  $('settingsGrid').classList.toggle('hidden', S.mode === 'mismatch');
+  $('rulesBox').classList.toggle('hidden', !uses('dupes'));
+  $('optSimilar').classList.toggle('hidden', !uses('dupes'));
+  $('optMtime').classList.toggle('hidden', !uses('meta'));
+  $('optApply').classList.toggle('hidden', !uses('meta'));
+  $('renameOpt').classList.toggle('hidden', S.mode === 'rename'); // always on for that task
   $('similarSub').classList.toggle('hidden', !S.similar);
   $('organizeSub').classList.toggle('hidden', !S.organize);
-  $('renameSub').classList.toggle('hidden', !S.rename);
+  $('renameSub').classList.toggle('hidden', !renameOn());
   $('patternEx').innerHTML = `예: IMG_20231201_123456.jpg → <b>${esc(previewName(S.pattern))}</b>`;
   $('threshold').value = S.threshold; $('thresholdVal').textContent = `${THRESH(S.threshold)} (${S.threshold})`;
 }
@@ -240,6 +295,11 @@ $('pattern').oninput = () => { S.pattern = $('pattern').value; save(); $('patter
 const previewName = pat => { const v = { yyyy: '2023', mm: '12', dd: '01', HH: '12', MM: '34', ss: '56' };
   return (pat.replace(/{(yyyy|mm|dd|HH|MM|ss)}/g, (_, k) => v[k]).replace(/{rest}/g, 'IMG').replace('{name}', 'IMG_20231201_123456').replace(/[<>:"/\\|?*]/g, '_').replace(/^[-_. ]+|[-_. ]+$/g, '') || 'IMG') + '.jpg'; };
 for (const k of ['similar', 'useMtime', 'organize', 'rename']) $(k).onchange = () => { S[k] = $(k).checked; save(); renderSettings(); updateSummary(); };
+document.querySelectorAll('[name=mode]').forEach(r => r.onchange = () => {
+  S.mode = r.value; save(); renderSettings();
+  if (R) { R = null; $('results').classList.add('hidden'); $('bar').classList.add('hidden');
+    $('phase').textContent = '할 일을 바꿨어요. 다시 검사해 주세요.'; }
+});
 $('threshold').oninput = () => { S.threshold = +$('threshold').value; save(); renderSettings(); };
 const addRoot = p => { p = (p || '').trim(); if (p && !S.roots.includes(p)) { S.roots.push(p); save(); renderSettings(); } };
 $('rootAdd').onclick = () => { addRoot($('rootInput').value); $('rootInput').value = ''; };
@@ -269,13 +329,16 @@ $('scanBtn').onclick = async () => {
   $('scanBtn').disabled = true;
   try {
     const res = await withProgress(() => api('/api/scan', { roots: S.roots, workDir: S.workDir, folderPriority: S.roots,
-      rules: S.rules.filter(r => r.on).map(r => r.id), similar: S.similar, threshold: S.threshold, useMtime: S.useMtime,
-      organize: S.organize ? { targetDir: S.targetDir } : null }));
+      rules: S.rules.filter(r => r.on).map(r => r.id), findDupes: uses('dupes'), similar: S.similar && uses('dupes'), threshold: S.threshold,
+      useMtime: S.useMtime && uses('meta'), organize: S.organize && uses('meta') ? { targetDir: S.targetDir } : null }));
     R = res;
+    R.mode = S.mode;
     R.byId = new Map(res.files.map(f => [f.id, f]));
     R.groups.forEach(g => { g.on = g.type === 'exact'; g.ruleKeep = g.keep; });
     R.proposals.forEach(p => p.on = p.writable);
-    $('phase').textContent = `검사 완료: 파일 ${res.files.length}개 · 중복 묶음 ${res.groups.length}개 · 날짜 채울 파일 ${res.proposals.length}개`;
+    R.mismatches.forEach(m => m.fix = 'name');
+    $('phase').textContent = `검사 완료: 파일 ${res.files.length}개` + [uses('dupes') && ` · 중복 묶음 ${res.groups.length}개`,
+      uses('meta') && ` · 날짜 채울 파일 ${res.proposals.length}개`, uses('mis') && ` · 날짜 불일치 ${res.mismatches.length}개`].filter(Boolean).join('');
     renderResults();
   } catch (e) { $('scanErr').textContent = '검사하지 못했어요: ' + e.message; } finally { $('scanBtn').disabled = false; }
 };
@@ -287,7 +350,7 @@ const exifLocal = iso => { const d = new Date(iso), p = n => String(n).padStart(
 
 // Draw a page at a time: tens of thousands of cards and rows at once freeze the browser.
 const PAGE = 100;
-const shown = { groups: PAGE, meta: PAGE };
+const shown = { groups: PAGE, meta: PAGE, mis: PAGE };
 const moreBtn = (left, what, key, render) => {
   const b = document.createElement('button');
   b.textContent = `${what} ${Math.min(PAGE, left)}개 더 보기 (안 보이는 ${left}개도 지금 설정대로 적용돼요)`;
@@ -359,11 +422,42 @@ function syncMetaAll() {
 }
 $('metaAll').onchange = e => { R.proposals.forEach(p => p.on = p.writable && e.target.checked); renderMeta(); updateSummary(); };
 
+const FIX = { name: '파일명 고치기', meta: '촬영 날짜 고치기', '': '건너뛰기' };
+function renderMis() {
+  $('misTools').classList.toggle('hidden', !R.mismatches.length);
+  $('misRows').innerHTML = R.mismatches.length ? '' : '<tr><td colspan="4" class="empty">파일명 날짜와 촬영 날짜가 다른 파일이 없어요.</td></tr>';
+  R.mismatches.slice(0, shown.mis).forEach(m => {
+    const f = R.byId.get(m.id), tr = document.createElement('tr');
+    if (!m.fix) tr.className = 'na';
+    tr.innerHTML = `<td class="path">${esc(f.path)}</td><td class="num">${esc(m.metaDate)}</td><td class="num">${esc(m.nameDate)}</td>
+      <td><select aria-label="${esc(f.path)} 고치는 방법">
+        <option value="name">파일명 고치기 → ${esc(m.newName)}</option>
+        <option value="meta" ${m.writable ? '' : 'disabled'}>촬영 날짜 고치기 → ${esc(m.nameDate)}${m.writable ? '' : ' (이 형식은 안 돼요)'}</option>
+        <option value="">건너뛰기</option></select></td>`;
+    const sel = tr.querySelector('select');
+    sel.value = m.fix;
+    sel.onchange = () => { m.fix = sel.value; tr.classList.toggle('na', !m.fix); updateSummary(); };
+    $('misRows').appendChild(tr);
+  });
+  if (R.mismatches.length > shown.mis) {
+    const tr = document.createElement('tr'), td = document.createElement('td');
+    td.colSpan = 4; td.appendChild(moreBtn(R.mismatches.length - shown.mis, '파일', 'mis', renderMis)); tr.appendChild(td);
+    $('misRows').appendChild(tr);
+  }
+}
+document.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => {
+  R.mismatches.forEach(m => m.fix = b.dataset.fix === 'meta' && !m.writable ? m.fix : b.dataset.fix);
+  renderMis(); updateSummary();
+});
+
 function renderResults() {
-  shown.groups = shown.meta = PAGE;
+  shown.groups = shown.meta = shown.mis = PAGE;
   $('results').classList.remove('hidden'); $('bar').classList.remove('hidden');
-  $('dupeCount').textContent = R.groups.length; $('metaCount').textContent = R.proposals.length;
-  renderGroups(); renderMeta(); updateSummary(); loadLogs();
+  $('dupeCount').textContent = R.groups.length; $('metaCount').textContent = R.proposals.length; $('misCount').textContent = R.mismatches.length;
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  for (const t of tabs) t.classList.toggle('hidden', !uses(t.dataset.tab, R.mode));
+  tabs.find(t => !t.classList.contains('hidden')).click();
+  renderGroups(); renderMeta(); renderMis(); updateSummary(); loadLogs();
 }
 
 document.querySelectorAll('[role=tab]').forEach(t => t.onclick = () => {
@@ -372,23 +466,30 @@ document.querySelectorAll('[role=tab]').forEach(t => t.onclick = () => {
 });
 
 function buildPlan() {
-  const removes = R.groups.filter(g => g.on).flatMap(g => g.members.filter(id => id !== g.keep));
+  const mode = R.mode, path = id => R.byId.get(id).path;
+  const removes = uses('dupes', mode) ? R.groups.filter(g => g.on).flatMap(g => g.members.filter(id => id !== g.keep)) : [];
   const removed = new Set(removes);
-  const metaWrites = R.proposals.filter(p => p.on && !removed.has(p.id)).map(p => ({ path: R.byId.get(p.id).path, date: p.date }));
+  const fill = uses('meta', mode) ? R.proposals.filter(p => p.on && !removed.has(p.id)).map(p => ({ path: path(p.id), date: p.date })) : [];
+  const mis = uses('mis', mode) ? R.mismatches.filter(m => m.fix && !removed.has(m.id)) : [];
+  const fixMeta = mis.filter(m => m.fix === 'meta').map(m => ({ path: path(m.id), date: m.nameDate }));
+  const renames = mis.filter(m => m.fix === 'name').map(m => ({ path: path(m.id), date: m.metaDate }));
+  const metaWrites = [...fill, ...fixMeta];
   let organize = null;
-  const targetDir = S.organize ? S.targetDir : '', pattern = S.rename ? S.pattern.trim() : '';
+  const targetDir = uses('meta', mode) && S.organize ? S.targetDir : '', pattern = renameOn(mode) ? S.pattern.trim() : '';
   if (targetDir || pattern) {
     const written = new Map(metaWrites.map(m => [m.path, m.date]));
     const files = R.files.filter(f => !removed.has(f.id))
       .map(f => ({ path: f.path, date: written.get(f.path) || (f.metaDate && exifLocal(f.metaDate)) })).filter(f => f.date);
     organize = { targetDir, pattern, files };
   }
-  return { roots: S.roots, workDir: S.workDir, removes: removes.map(id => R.byId.get(id).path), metaWrites, organize };
+  return { roots: S.roots, workDir: S.workDir, removes: removes.map(path), metaWrites, renames, organize, n: { fill: fill.length, fixMeta: fixMeta.length } };
 }
 function planItems(p) {
   const items = [];
   if (p.removes.length) items.push(`중복 ${p.removes.length}개 옮기기`);
-  if (p.metaWrites.length) items.push(`날짜 ${p.metaWrites.length}개 넣기`);
+  if (p.n.fill) items.push(`날짜 ${p.n.fill}개 넣기`);
+  if (p.renames.length) items.push(`파일명 ${p.renames.length}개 고치기`);
+  if (p.n.fixMeta) items.push(`촬영 날짜 ${p.n.fixMeta}개 고치기`);
   if (p.organize?.targetDir) items.push(`${p.organize.files.length}개 연도/월 폴더로 옮기기`);
   if (p.organize?.pattern) items.push(`${p.organize.files.length}개 이름 바꾸기`);
   return items;
@@ -402,7 +503,7 @@ function updateSummary() {
 $('applyBtn').onclick = async () => {
   const p = buildPlan(), items = planItems(p);
   if (!items.length) return;
-  if (S.organize && !S.targetDir) return alert('"연도/월 폴더로 옮기기"를 켰지만 옮겨 담을 폴더가 비어 있어요. 3. 옵션에서 폴더를 정해 주세요.');
+  if (uses('meta', R.mode) && S.organize && !S.targetDir) return alert('"연도/월 폴더로 옮기기"를 켰지만 옮겨 담을 폴더가 비어 있어요. 옵션에서 폴더를 정해 주세요.');
   if (!confirm(`다음 작업을 적용할까요?\n\n· ${items.join('\n· ')}\n\n중복 사진은 "${S.workDir}\\중복"으로 옮기고, 날짜를 넣는 파일의 원본은 "${S.workDir}\\백업"에 복사해 둬요. 작업 기록에서 되돌릴 수 있어요.`)) return;
   $('applyBtn').disabled = true;
   try {
