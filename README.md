@@ -1,4 +1,13 @@
-# 사진 정리 도구
+# 사진 정리 도구 (photo-organizer)
+
+> **English summary** — A local, non-destructive Windows GUI tool for cleaning up photo libraries.
+> It finds exact duplicates (SHA-1) and near-duplicates (dHash), restores missing capture dates from
+> Google Takeout JSON sidecars and filename patterns (`IMG_20231201_123456`, `KakaoTalk_…`,
+> `Screenshot_…`, Unix timestamps), fixes mismatches between filename dates and EXIF dates, and can
+> sort files into `year/month` folders or rename them by a date pattern. Nothing is ever deleted:
+> duplicates are moved, originals are backed up before metadata writes, and every operation can be
+> undone from a log. All processing stays on your machine.
+> Run: install Node.js 22+, then double-click `start.cmd`. License: MIT.
 
 중복 사진을 정리하고, 촬영 날짜가 없는 사진·동영상에 날짜를 채워 넣는 Windows용 GUI 도구예요.
 **아무것도 지우지 않아요.** 중복은 작업 폴더로 옮기고, 날짜를 바꾸는 파일은 원본을 백업하며, 모든 작업은 되돌릴 수 있어요.
@@ -48,3 +57,7 @@
 ```
 npm test
 ```
+
+## 라이선스
+
+[MIT](LICENSE)
